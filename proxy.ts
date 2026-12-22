@@ -1,0 +1,47 @@
+import createMiddleware from "next-intl/middleware";
+import { type NextRequest, NextResponse } from "next/server";
+import { routing } from "./i18n/routing";
+import { updateSession } from "./lib/supabase/proxy";
+
+const handleI18n = createMiddleware(routing);
+
+function splitLocale(pathname: string) {
+  const [, maybe, ...parts] = pathname.split("/");
+  if (maybe !== "es" && maybe !== "en") return null;
+  const rest = `/${parts.join("/")}`.replace(/\/$/, "") || "/";
+  return { locale: maybe, rest };
+}
+
+function redirectWithCookies(request: NextRequest, from: NextResponse, pathname: string) {
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  const redirectResponse = NextResponse.redirect(url);
+  for (const cookie of from.headers.getSetCookie()) {
+    redirectResponse.headers.append("set-cookie", cookie);
+  }
+  return redirectResponse;
+}
+
+export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith("/api")) {
+    const { response } = await updateSession(request, () => NextResponse.next({ request }));
+    return response;
+  }
+
+  const { response, user } = await updateSession(request, () => handleI18n(request));
+  const location = splitLocale(request.nextUrl.pathname);
+  if (!location) return response;
+
+  const authRoute = location.rest === "/login" || location.rest === "/registro";
+  if (!user && !authRoute) {
+    return redirectWithCookies(request, response, `/${location.locale}/login`);
+  }
+  if (user && authRoute) {
+    return redirectWithCookies(request, response, `/${location.locale}`);
+  }
+  return response;
+}
+
+export const config = {
+  matcher: "/((?!_next|_vercel|.*\\..*).*)",
+};

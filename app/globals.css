@@ -1,26 +1,115 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --bg: #f3f6ef;
+  --surface: #ffffff;
+  --ink: #121612;
+  --muted: #5c675c;
+  --line: #d5dfd2;
+  --lime: #c6ef2d;
+  --lime-ink: #121612;
+  --protein: #0e7490;
+  --carbs: #b45309;
+  --fat: #e11d48;
+  --kcal: #3f6212;
+  --danger: #e11d48;
+  --shadow: 0 14px 40px rgb(18 22 18 / 0.08);
+  --background: var(--bg);
+  --foreground: var(--ink);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #0b0e0b;
+    --surface: #151a15;
+    --ink: #f4f7f0;
+    --muted: #a8b4a6;
+    --line: #2c362c;
+    --lime: #d6ff4a;
+    --lime-ink: #10140e;
+    --protein: #67e8f9;
+    --carbs: #fbbf24;
+    --fat: #fb7185;
+    --kcal: #d6ff4a;
+    --danger: #fb7185;
+    --shadow: 0 18px 48px rgb(0 0 0 / 0.4);
+    --background: var(--bg);
+    --foreground: var(--ink);
   }
 }
 
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-lime: var(--lime);
+  --color-lime-ink: var(--lime-ink);
+  --color-protein: var(--protein);
+  --color-carbs: var(--carbs);
+  --color-fat: var(--fat);
+  --color-kcal: var(--kcal);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-manrope);
+  --font-display: var(--font-barlow);
+  --shadow-card: var(--shadow);
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans), sans-serif;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.rise {
+  animation: rise 0.45s ease both;
+}
+
+.bar-fill {
+  transform-origin: left center;
+  animation: bar 0.7s ease both;
+}
+
+.nav-pill {
+  position: absolute;
+  top: 0.35rem;
+  bottom: calc(0.35rem + env(safe-area-inset-bottom));
+  left: calc(var(--nav-index) * (100% / 6) + 0.25rem);
+  width: calc(100% / 6 - 0.5rem);
+  border-radius: 1rem;
+  background: var(--lime);
+  transition: left 0.28s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .bar-fill {
+    animation: none;
+  }
+
+  .nav-pill {
+    transition: none;
+  }
 }

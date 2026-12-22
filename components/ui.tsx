@@ -1,0 +1,359 @@
+"use client";
+
+import { X } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { formatNumber } from "@/lib/format";
+import { CATEGORIES, MEAL_TYPES, UNITS, type Category, type MealType, type Unit } from "@/lib/types";
+
+export const inputClass =
+  "h-12 w-full rounded-2xl border border-line bg-background px-3 text-base text-ink outline-none transition focus:border-lime focus:ring-2 focus:ring-lime/40";
+
+export const buttonPrimary =
+  "inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-lime px-4 text-base font-semibold text-lime-ink shadow-card transition hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
+
+export const buttonSecondary =
+  "inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-line bg-surface px-4 text-base font-semibold text-ink transition hover:border-lime active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
+
+export const buttonDanger =
+  "inline-flex h-12 items-center justify-center gap-2 rounded-2xl px-4 text-base font-semibold text-danger transition hover:bg-surface active:scale-[0.98]";
+
+export const cardClass = "rounded-2xl border border-line bg-surface p-4 shadow-card";
+
+export const eyebrowClass = "text-xs font-semibold uppercase tracking-[0.16em] text-lime";
+
+export const mutedText = "text-base text-muted";
+
+export const errorText = "text-sm font-medium text-danger";
+
+export function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="flex flex-col gap-1.5 text-base">
+      <span className="text-sm font-semibold text-ink">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+export function PageHeader({
+  title,
+  subtitle,
+  action,
+}: {
+  title: string;
+  subtitle: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="mb-6 flex flex-col gap-4">
+      <div>
+        <h1 className="font-display text-4xl font-bold leading-none tracking-tight text-ink">{title}</h1>
+        <p className="mt-2 max-w-xl text-base text-muted">{subtitle}</p>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+export function Status({ children }: { children: React.ReactNode }) {
+  if (!children) return null;
+  return <p className="mb-4 text-sm font-semibold text-kcal">{children}</p>;
+}
+
+export function EmptyState({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-line bg-surface px-4 py-8 text-center">
+      <span className="bar-fill mx-auto mb-3 block h-1.5 w-12 rounded-full bg-lime" aria-hidden />
+      <p className="text-base text-muted">{children}</p>
+    </div>
+  );
+}
+
+export function SectionLabel({ children }: { children: React.ReactNode }) {
+  return <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">{children}</p>;
+}
+
+export function FilterChip({
+  active,
+  label,
+  onClick,
+}: {
+  active: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`h-10 shrink-0 rounded-2xl px-4 text-sm font-semibold transition active:scale-[0.98] ${
+        active ? "bg-lime text-lime-ink" : "border border-line bg-surface text-ink"
+      }`}
+    >
+      {label}
+    </button>
+  );
+}
+
+export function Modal({
+  title,
+  onClose,
+  children,
+  wide = false,
+  footer,
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+  wide?: boolean;
+  footer?: React.ReactNode;
+}) {
+  const t = useTranslations("common");
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, []);
+
+  if (!mounted) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/75 sm:items-center sm:p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={`rise flex h-[100dvh] w-full flex-col bg-surface shadow-card sm:h-auto sm:max-h-[92vh] sm:rounded-3xl sm:border sm:border-line ${wide ? "sm:max-w-5xl" : "sm:max-w-lg"}`}
+      >
+        <div className="flex items-start gap-3 px-4 pt-4">
+          <h2 className="min-w-0 flex-1 font-display text-4xl font-bold leading-none">{title}</h2>
+          <button
+            type="button"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line bg-background text-ink transition active:scale-[0.98]"
+            onClick={onClose}
+            aria-label={t("close")}
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="mt-4 min-h-0 flex-1 overflow-y-auto px-4 pb-4">{children}</div>
+        {footer ? (
+          <div className="border-t border-line bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {footer}
+          </div>
+        ) : null}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+export function IngredientSheet({ items }: { items: { name: string; grams: number | null }[] }) {
+  const t = useTranslations("common");
+  const locale = useLocale();
+  return (
+    <ul className="overflow-hidden rounded-2xl border border-line bg-background">
+      {items.map((item, index) => (
+        <li
+          key={`${item.name}-${index}`}
+          className="flex items-center justify-between gap-3 border-t border-line px-3 py-3 first:border-t-0"
+        >
+          <span className="font-semibold">{item.name}</span>
+          {item.grams != null ? (
+            <span className="font-display text-2xl font-bold leading-none text-kcal">
+              {formatNumber(item.grams, locale, 0)}
+              <span className="ml-1 text-sm font-semibold text-muted">{t("grams")}</span>
+            </span>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function QuickCard({
+  title,
+  kicker,
+  kcal,
+  image,
+  onClick,
+}: {
+  title: string;
+  kicker: string;
+  kcal: number;
+  image: string | null;
+  onClick: () => void;
+}) {
+  const t = useTranslations("common");
+  const locale = useLocale();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-2.5 text-left shadow-card transition active:scale-[0.98]"
+    >
+      {image ? (
+        <img src={image} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
+      ) : (
+        <span
+          className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-background font-display text-3xl font-bold text-lime"
+          aria-hidden
+        >
+          {title.slice(0, 1).toLocaleUpperCase(locale)}
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className={`${eyebrowClass} block truncate`}>{kicker}</span>
+        <span className="mt-1 block truncate font-display text-2xl font-bold leading-none">{title}</span>
+        <span className="mt-1 block text-sm font-semibold text-kcal">
+          {formatNumber(kcal, locale, 0)} {t("kcal")}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+export function StepSheet({ steps }: { steps: string[] }) {
+  return (
+    <ol className="space-y-2">
+      {steps.map((step, index) => (
+        <li key={`${index}-${step}`} className="flex gap-3 rounded-2xl bg-background p-3">
+          <span className="font-display text-3xl font-bold leading-none text-lime">
+            {String(index + 1).padStart(2, "0")}
+          </span>
+          <p className="pt-1 text-base leading-snug">{step}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function CategorySelect({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: Category;
+  onChange: (value: Category) => void;
+}) {
+  const t = useTranslations("categories");
+  return (
+    <Field label={label}>
+      <select
+        className={inputClass}
+        value={value}
+        onChange={(event) => onChange(event.target.value as Category)}
+      >
+        {CATEGORIES.map((category) => (
+          <option key={category} value={category}>
+            {t(category)}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
+export function MealSelect({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: MealType;
+  onChange: (value: MealType) => void;
+}) {
+  const t = useTranslations("meals");
+  return (
+    <Field label={label}>
+      <select
+        className={inputClass}
+        value={value}
+        onChange={(event) => onChange(event.target.value as MealType)}
+      >
+        {MEAL_TYPES.map((meal) => (
+          <option key={meal} value={meal}>
+            {t(meal)}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
+export function UnitSelect({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: Unit;
+  onChange: (value: Unit) => void;
+}) {
+  const t = useTranslations("units");
+  return (
+    <Field label={label}>
+      <select
+        className={inputClass}
+        value={value}
+        onChange={(event) => onChange(event.target.value as Unit)}
+      >
+        {UNITS.map((unit) => (
+          <option key={unit} value={unit}>
+            {t(unit)}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
+export function MacroLine({
+  kcal,
+  proteinas,
+  hidratos,
+  grasas,
+  per100 = false,
+}: {
+  kcal: number;
+  proteinas: number;
+  hidratos: number;
+  grasas: number;
+  per100?: boolean;
+}) {
+  const t = useTranslations("common");
+  const locale = useLocale();
+  const grams = (value: number) => `${formatNumber(value, locale, 1)} ${t("grams")}`;
+  const items = [
+    { label: per100 ? t("kcalPer100") : t("kcal"), value: formatNumber(kcal, locale, 0), tone: "text-kcal" },
+    { label: per100 ? t("proteinPer100") : t("protein"), value: grams(proteinas), tone: "text-protein" },
+    { label: per100 ? t("carbsPer100") : t("carbs"), value: grams(hidratos), tone: "text-carbs" },
+    { label: per100 ? t("fatPer100") : t("fat"), value: grams(grasas), tone: "text-fat" },
+  ];
+  return (
+    <div>
+      <p className="mb-2 text-sm font-semibold text-muted">{per100 ? t("per100") : t("portionTotals")}</p>
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {items.map((item) => (
+          <li key={item.label} className="rounded-xl bg-background px-2 py-2 text-center">
+            <p className={`font-display text-2xl font-bold leading-none ${item.tone}`}>{item.value}</p>
+            <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-muted">{item.label}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

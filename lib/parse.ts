@@ -1,0 +1,335 @@
+import {
+  CATEGORIES,
+  MEAL_TYPES,
+  UNITS,
+  type Category,
+  type ComidasSeleccionadas,
+  type DishType,
+  type Ingredient,
+  type ListaCompraItem,
+  type MealType,
+  type NavidadCompraItem,
+  type NavidadIngrediente,
+  type NavidadPlato,
+  type PlanDiario,
+  type Producto,
+  type Receta,
+  type ShoppingOrigin,
+  type Unit,
+  isCategory,
+  isDishType,
+  isMealType,
+  isShoppingOrigin,
+  isUnit,
+} from "@/lib/types";
+
+export function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+export function asString(value: unknown) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+export function asHttpUrl(value: unknown): string | null {
+  const text = asString(value);
+  if (!text.startsWith("https://") && !text.startsWith("http://")) return null;
+  return text;
+}
+
+export function asNumber(value: unknown, fallback = 0) {
+  const numeric = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(numeric) ? numeric : fallback;
+}
+
+export function asCategory(value: unknown): Category {
+  const text = asString(value);
+  return isCategory(text) ? text : "otros";
+}
+
+export function asMealType(value: unknown): MealType {
+  const text = asString(value);
+  return isMealType(text) ? text : "comida";
+}
+
+export function asDishType(value: unknown): DishType {
+  const text = asString(value);
+  return isDishType(text) ? text : "otro";
+}
+
+export function asShoppingOrigin(value: unknown): ShoppingOrigin {
+  const text = asString(value);
+  return isShoppingOrigin(text) ? text : "extra";
+}
+
+export function asUnit(value: unknown): Unit {
+  const text = asString(value);
+  return isUnit(text) ? text : "ud";
+}
+
+export function parseIngredient(value: unknown): Ingredient | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const nombre = asString(record.nombre);
+  if (!nombre) return null;
+  const productoId = asString(record.producto_id);
+  return {
+    producto_id: productoId || null,
+    nombre,
+    gramos_base: Math.max(0, asNumber(record.gramos_base)),
+    kcal_100g: Math.max(0, asNumber(record.kcal_100g)),
+    proteinas_100g: Math.max(0, asNumber(record.proteinas_100g)),
+    hidratos_100g: Math.max(0, asNumber(record.hidratos_100g)),
+    grasas_100g: Math.max(0, asNumber(record.grasas_100g)),
+  };
+}
+
+export function parseIngredients(value: unknown): Ingredient[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const ingredient = parseIngredient(item);
+    return ingredient ? [ingredient] : [];
+  });
+}
+
+export function parseProducto(value: unknown): Producto | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const id = asString(record.id);
+  const userId = asString(record.user_id);
+  const nombre = asString(record.nombre);
+  if (!id || !userId || !nombre) return null;
+  const notas = asString(record.notas);
+  return {
+    id,
+    user_id: userId,
+    nombre,
+    categoria: asCategory(record.categoria),
+    kcal_100g: Math.max(0, asNumber(record.kcal_100g)),
+    proteinas_100g: Math.max(0, asNumber(record.proteinas_100g)),
+    hidratos_100g: Math.max(0, asNumber(record.hidratos_100g)),
+    grasas_100g: Math.max(0, asNumber(record.grasas_100g)),
+    notas: notas || null,
+    created_at: asString(record.created_at),
+  };
+}
+
+export function parseProductos(value: unknown): Producto[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const product = parseProducto(item);
+    return product ? [product] : [];
+  });
+}
+
+export function parseListaItem(value: unknown): ListaCompraItem | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const id = asString(record.id);
+  const userId = asString(record.user_id);
+  if (!id || !userId) return null;
+  const producto = asRecord(record.productos);
+  const custom = asString(record.nombre_custom);
+  const joined = producto ? asString(producto.nombre) : "";
+  const productoId = asString(record.producto_id);
+  const notas = asString(record.notas);
+  return {
+    id,
+    user_id: userId,
+    producto_id: productoId || null,
+    nombre_custom: custom || null,
+    categoria: asCategory(record.categoria),
+    cantidad: Math.max(0, asNumber(record.cantidad)),
+    unidad: asUnit(record.unidad),
+    comprado: record.comprado === true,
+    notas: notas || null,
+    created_at: asString(record.created_at),
+    nombre: joined || custom || "—",
+  };
+}
+
+export function parseLista(value: unknown): ListaCompraItem[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const parsed = parseListaItem(item);
+    return parsed ? [parsed] : [];
+  });
+}
+
+export function parseReceta(value: unknown): Receta | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const id = asString(record.id);
+  const userId = asString(record.user_id);
+  const nombre = asString(record.nombre);
+  if (!id || !userId || !nombre) return null;
+  const steps = Array.isArray(record.preparacion)
+    ? record.preparacion.map((step) => asString(step)).filter(Boolean)
+    : [];
+  return {
+    id,
+    user_id: userId,
+    nombre,
+    tipo_comida: asMealType(record.tipo_comida),
+    tiempo_min: Math.max(0, Math.round(asNumber(record.tiempo_min))),
+    ingredientes: parseIngredients(record.ingredientes),
+    preparacion: steps,
+    imagen_url: asHttpUrl(record.imagen_url),
+    created_at: asString(record.created_at),
+  };
+}
+
+export function parseRecetas(value: unknown): Receta[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const recipe = parseReceta(item);
+    return recipe ? [recipe] : [];
+  });
+}
+
+export function parseNavidadIngrediente(value: unknown): NavidadIngrediente | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const id = asString(record.id);
+  const userId = asString(record.user_id);
+  const platoId = asString(record.plato_id);
+  const nombre = asString(record.nombre);
+  const cantidad = asNumber(record.cantidad);
+  if (!id || !userId || !platoId || !nombre || cantidad <= 0) return null;
+  const notas = asString(record.notas);
+  return {
+    id,
+    user_id: userId,
+    plato_id: platoId,
+    nombre,
+    cantidad,
+    unidad: asUnit(record.unidad),
+    categoria: asCategory(record.categoria),
+    notas: notas || null,
+    created_at: asString(record.created_at),
+  };
+}
+
+export function parseNavidadIngredientes(value: unknown): NavidadIngrediente[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const ingredient = parseNavidadIngrediente(item);
+    return ingredient ? [ingredient] : [];
+  });
+}
+
+export function parseNavidadPlato(value: unknown): NavidadPlato | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const id = asString(record.id);
+  const userId = asString(record.user_id);
+  const nombre = asString(record.nombre);
+  if (!id || !userId || !nombre) return null;
+  const notas = asString(record.notas);
+  const raciones = Math.max(1, Math.round(asNumber(record.raciones, 1)));
+  return {
+    id,
+    user_id: userId,
+    nombre,
+    tipo: asDishType(record.tipo),
+    enlace: asHttpUrl(record.enlace),
+    raciones,
+    notas: notas || null,
+    created_at: asString(record.created_at),
+    ingredientes: parseNavidadIngredientes(record.navidad_ingredientes ?? record.ingredientes),
+  };
+}
+
+export function parseNavidadPlatos(value: unknown): NavidadPlato[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const dish = parseNavidadPlato(item);
+    return dish ? [dish] : [];
+  });
+}
+
+export function parseNavidadCompraItem(value: unknown): NavidadCompraItem | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const id = asString(record.id);
+  const userId = asString(record.user_id);
+  const nombre = asString(record.nombre);
+  const cantidad = asNumber(record.cantidad);
+  if (!id || !userId || !nombre || cantidad <= 0) return null;
+  const notas = asString(record.notas);
+  return {
+    id,
+    user_id: userId,
+    nombre,
+    cantidad,
+    unidad: asUnit(record.unidad),
+    categoria: asCategory(record.categoria),
+    origen: asShoppingOrigin(record.origen),
+    comprado: record.comprado === true,
+    notas: notas || null,
+    created_at: asString(record.created_at),
+  };
+}
+
+export function parseNavidadCompra(value: unknown): NavidadCompraItem[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const parsed = parseNavidadCompraItem(item);
+    return parsed ? [parsed] : [];
+  });
+}
+
+export function parseComidas(value: unknown): ComidasSeleccionadas {
+  const record = asRecord(value);
+  if (!record) return {};
+  const result: ComidasSeleccionadas = {};
+  for (const meal of MEAL_TYPES) {
+    const entry = asRecord(record[meal]);
+    if (!entry) continue;
+    const nombre = asString(entry.nombre);
+    if (!nombre) continue;
+    result[meal] = {
+      nombre,
+      kcal: Math.max(0, asNumber(entry.kcal)),
+      proteinas: Math.max(0, asNumber(entry.proteinas)),
+      hidratos: Math.max(0, asNumber(entry.hidratos)),
+      grasas: Math.max(0, asNumber(entry.grasas)),
+    };
+  }
+  return result;
+}
+
+export function parseDistribucion(value: unknown): Record<MealType, number> | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const distribution = {} as Record<MealType, number>;
+  for (const meal of MEAL_TYPES) {
+    const kcal = asNumber(record[meal], Number.NaN);
+    if (!Number.isFinite(kcal) || kcal <= 0 || kcal > 20000) return null;
+    distribution[meal] = Math.round(kcal);
+  }
+  return distribution;
+}
+
+export function parsePlan(value: unknown): PlanDiario | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const id = asString(record.id);
+  const userId = asString(record.user_id);
+  const fecha = asString(record.fecha);
+  const distribucion = parseDistribucion(record.distribucion_kcal);
+  if (!id || !userId || !fecha || !distribucion) return null;
+  return {
+    id,
+    user_id: userId,
+    fecha,
+    objetivo_kcal: Math.max(0, asNumber(record.objetivo_kcal)),
+    distribucion_kcal: distribucion,
+    comidas_seleccionadas: parseComidas(record.comidas_seleccionadas),
+    created_at: asString(record.created_at),
+  };
+}
+
+export const categoryList: readonly Category[] = CATEGORIES;
+export const unitList: readonly Unit[] = UNITS;

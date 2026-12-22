@@ -1,0 +1,153 @@
+"use client";
+
+import { BookOpen, CalendarDays, Gift, House, LogOut, ShoppingCart, UserRound, Users, Video } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { VideoIngestModal } from "@/components/VideoIngestModal";
+import { buttonPrimary } from "@/components/ui";
+import { Link, usePathname } from "@/i18n/navigation";
+import { OPEN_VIDEO_EVENT } from "@/lib/events";
+import { signOutAction } from "@/lib/auth-actions";
+import { createClient } from "@/lib/supabase/client";
+import { getSupabaseEnv } from "@/lib/supabase/env";
+
+const links = [
+  { href: "/", key: "home", icon: House },
+  { href: "/recetas", key: "recipes", icon: BookOpen },
+  { href: "/comunidad", key: "community", icon: Users },
+  { href: "/compra", key: "shopping", icon: ShoppingCart },
+  { href: "/plan-diario", key: "plan", icon: CalendarDays },
+  { href: "/perfil", key: "profile", icon: UserRound },
+] as const;
+
+const desktopLinks = [
+  { href: "/", key: "home", icon: House },
+  { href: "/recetas", key: "recipes", icon: BookOpen },
+  { href: "/comunidad", key: "community", icon: Users },
+  { href: "/compra", key: "shopping", icon: ShoppingCart },
+  { href: "/navidad", key: "christmas", icon: Gift },
+  { href: "/plan-diario", key: "plan", icon: CalendarDays },
+  { href: "/perfil", key: "profile", icon: UserRound },
+] as const;
+
+function isActive(pathname: string, href: string) {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const t = useTranslations("nav");
+  const common = useTranslations("common");
+  const pathname = usePathname();
+  const locale = useLocale();
+  const [open, setOpen] = useState(false);
+  const [authed, setAuthed] = useState(false);
+  const authRoute = pathname === "/login" || pathname === "/registro";
+  const configured = Boolean(getSupabaseEnv());
+  const activeIndex = Math.max(
+    0,
+    links.findIndex((item) => isActive(pathname, item.href)),
+  );
+
+  useEffect(() => {
+    if (!configured) return;
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data }) => setAuthed(Boolean(data.user)));
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuthed(Boolean(session));
+    });
+    return () => data.subscription.unsubscribe();
+  }, [configured]);
+
+  useEffect(() => {
+    const openModal = () => setOpen(true);
+    window.addEventListener(OPEN_VIDEO_EVENT, openModal);
+    return () => window.removeEventListener(OPEN_VIDEO_EVENT, openModal);
+  }, []);
+
+  return (
+    <div className="flex min-h-full flex-1 flex-col">
+      <header className="sticky top-0 z-40 border-b border-line bg-background/90 backdrop-blur">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-4">
+          <Link href="/" className="font-display text-3xl font-bold leading-none tracking-tight text-ink">
+            {common("appName")}
+          </Link>
+          <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label={common("appName")}>
+            {desktopLinks.map((item) => {
+              const Icon = item.icon;
+              const active = isActive(pathname, item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`inline-flex items-center gap-1.5 rounded-2xl px-3 py-2 text-sm font-semibold transition ${
+                    active ? "bg-lime text-lime-ink" : "text-muted hover:bg-surface hover:text-ink"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden />
+                  {t(item.key)}
+                </Link>
+              );
+            })}
+          </nav>
+          <div className="ml-auto flex items-center gap-2">
+            <LanguageSwitcher />
+            {authed ? (
+              <button type="button" className={`${buttonPrimary} h-11 px-3`} onClick={() => setOpen(true)}>
+                <Video className="h-4 w-4" aria-hidden />
+                <span className="max-sm:sr-only">{t("analyze")}</span>
+              </button>
+            ) : null}
+            {authed ? (
+              <form action={signOutAction}>
+                <input type="hidden" name="locale" value={locale} />
+                <button
+                  type="submit"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-line bg-surface text-ink transition active:scale-[0.98]"
+                  aria-label={common("signOut")}
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
+              </form>
+            ) : null}
+          </div>
+        </div>
+      </header>
+      <main
+        className={`rise mx-auto w-full max-w-6xl flex-1 px-4 py-6 ${authRoute ? "pb-10" : "pb-28 md:pb-10"}`}
+      >
+        {children}
+      </main>
+      {authRoute ? null : (
+        <nav
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-background/95 backdrop-blur md:hidden"
+          aria-label={common("appName")}
+          style={{ ["--nav-index" as string]: activeIndex }}
+        >
+          <span className="nav-pill" aria-hidden />
+          <ul className="relative grid grid-cols-6 pb-[env(safe-area-inset-bottom)]">
+            {links.map((item) => {
+              const Icon = item.icon;
+              const active = isActive(pathname, item.href);
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className={`relative z-10 flex flex-col items-center gap-1 px-1 py-2.5 text-[11px] font-semibold ${
+                      active ? "text-lime-ink" : "text-muted"
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" aria-hidden />
+                    {t(item.key)}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      )}
+      {open ? <VideoIngestModal onClose={() => setOpen(false)} /> : null}
+    </div>
+  );
+}
