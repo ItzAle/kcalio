@@ -23,5 +23,5 @@ async function LoginScreen() {
     const current = await rootLocale();
     redirect(`/${current}`);
   }
-  return <AuthForm mode="login" />;
+  return <AuthForm />;
 }

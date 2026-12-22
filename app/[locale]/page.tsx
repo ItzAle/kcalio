@@ -1,10 +1,21 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { ConfigMissing } from "@/components/ConfigMissing";
 import { DashboardView } from "@/components/DashboardView";
+import { LandingView } from "@/components/LandingView";
 import { PageFallback } from "@/components/PageFallback";
-import { requireUser } from "@/lib/auth";
+import { getOptionalUser } from "@/lib/auth";
 import { requestToday } from "@/lib/dates";
 import { getSupabaseEnv } from "@/lib/supabase/env";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("landing");
+  return {
+    title: t("metaTitle"),
+    description: t("metaDescription"),
+  };
+}
 
 export default function HomePage() {
   return (
@@ -15,8 +26,9 @@ export default function HomePage() {
 }
 
 async function HomeScreen() {
-  const fecha = await requestToday();
   if (!getSupabaseEnv()) return <ConfigMissing />;
-  await requireUser();
+  const user = await getOptionalUser();
+  if (!user) return <LandingView />;
+  const fecha = await requestToday();
   return <DashboardView fecha={fecha} />;
 }

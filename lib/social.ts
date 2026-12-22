@@ -1,6 +1,26 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { asHttpUrl, asMealType, asNumber, asRecord, asString, parseIngredients } from "@/lib/parse";
-import type { Ingredient, MealType } from "@/lib/types";
+import {
+  ALLERGIES,
+  BIO_MAX,
+  CITY_MAX,
+  COOKING_INTERESTS,
+  DISPLAY_NAME_MAX,
+  DISPLAY_NAME_MIN,
+  FOOD_PREFERENCES,
+  type Allergy,
+  type CookingInterest,
+  type DietType,
+  type FoodPreference,
+  type Ingredient,
+  type MealType,
+  type NutritionGoal,
+  isAllergy,
+  isCookingInterest,
+  isDietType,
+  isFoodPreference,
+  isNutritionGoal,
+} from "@/lib/types";
 
 export const USERNAME_PATTERN = /^[a-z0-9_]{3,20}$/;
 
@@ -27,7 +47,36 @@ export type CommunityRecipe = {
 export type ProfileRow = {
   user_id: string;
   username: string;
+  display_name: string | null;
+  bio: string | null;
+  ciudad: string | null;
+  intereses: CookingInterest[];
 };
+
+export type NutritionRow = {
+  user_id: string;
+  objetivo: NutritionGoal;
+  dieta: DietType;
+  alergias: Allergy[];
+  preferencias: FoodPreference[];
+};
+
+export type SocialProfileInput = {
+  username: string;
+  display_name: string;
+  bio: string;
+  ciudad: string;
+  intereses: CookingInterest[];
+};
+
+export type NutritionInput = {
+  objetivo: NutritionGoal;
+  dieta: DietType;
+  alergias: Allergy[];
+  preferencias: FoodPreference[];
+};
+
+export const PROFILE_SELECT = "user_id, username, display_name, bio, ciudad, intereses";
 
 export type VoteRow = {
   user_id: string;
@@ -41,6 +90,8 @@ export function missingSocial(message: string) {
   const lower = message.toLowerCase();
   return (
     lower.includes("perfiles") ||
+    lower.includes("perfil_nutricion") ||
+    lower.includes("display_name") ||
     lower.includes("votos_recetas") ||
     lower.includes("seguimientos") ||
     lower.includes("username_disponible")
@@ -82,16 +133,114 @@ export function parseCommunityRecipes(value: unknown): CommunityRecipe[] {
   });
 }
 
+export function normalizeDisplayName(value: string) {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+export function isDisplayName(value: string) {
+  const name = normalizeDisplayName(value);
+  return name.length >= DISPLAY_NAME_MIN && name.length <= DISPLAY_NAME_MAX;
+}
+
+export function normalizeBio(value: string) {
+  return value.trim().slice(0, BIO_MAX);
+}
+
+export function normalizeCity(value: string) {
+  return value.trim().replace(/\s+/g, " ").slice(0, CITY_MAX);
+}
+
+function uniqueAllowed<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+  guard: (item: string) => item is T,
+): T[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<T>();
+  for (const item of value) {
+    if (typeof item === "string" && guard(item)) seen.add(item);
+  }
+  return allowed.filter((item) => seen.has(item));
+}
+
+export function parseInterests(value: unknown): CookingInterest[] {
+  return uniqueAllowed(value, COOKING_INTERESTS, isCookingInterest);
+}
+
+export function parseAllergies(value: unknown): Allergy[] {
+  return uniqueAllowed(value, ALLERGIES, isAllergy);
+}
+
+export function parsePreferences(value: unknown): FoodPreference[] {
+  return uniqueAllowed(value, FOOD_PREFERENCES, isFoodPreference);
+}
+
+export function parseProfile(value: unknown): ProfileRow | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const userId = asString(record.user_id);
+  const username = normalizeUsername(asString(record.username));
+  if (!userId || !isUsername(username)) return null;
+  const displayName = normalizeDisplayName(asString(record.display_name));
+  const bio = normalizeBio(asString(record.bio));
+  const city = normalizeCity(asString(record.ciudad));
+  return {
+    user_id: userId,
+    username,
+    display_name: isDisplayName(displayName) ? displayName : null,
+    bio: bio || null,
+    ciudad: city || null,
+    intereses: parseInterests(record.intereses),
+  };
+}
+
 export function parseProfiles(value: unknown): ProfileRow[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item) => {
-    const record = asRecord(item);
-    if (!record) return [];
-    const userId = asString(record.user_id);
-    const username = normalizeUsername(asString(record.username));
-    if (!userId || !isUsername(username)) return [];
-    return [{ user_id: userId, username }];
+    const profile = parseProfile(item);
+    return profile ? [profile] : [];
   });
+}
+
+export function parseNutrition(value: unknown): NutritionRow | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const userId = asString(record.user_id);
+  const goal = asString(record.objetivo);
+  const diet = asString(record.dieta);
+  if (!userId || !isNutritionGoal(goal) || !isDietType(diet)) return null;
+  return {
+    user_id: userId,
+    objetivo: goal,
+    dieta: diet,
+    alergias: parseAllergies(record.alergias),
+    preferencias: parsePreferences(record.preferencias),
+  };
+}
+
+export function profileFromForm(formData: FormData): SocialProfileInput | null {
+  const username = normalizeUsername(String(formData.get("username") ?? ""));
+  const displayName = normalizeDisplayName(String(formData.get("display_name") ?? ""));
+  if (!isUsername(username) || !isDisplayName(displayName)) return null;
+  return {
+    username,
+    display_name: displayName,
+    bio: normalizeBio(String(formData.get("bio") ?? "")),
+    ciudad: normalizeCity(String(formData.get("ciudad") ?? "")),
+    intereses: parseInterests(formData.getAll("intereses").map(String)),
+  };
+}
+
+export function nutritionFromForm(formData: FormData): NutritionInput | null {
+  const goal = String(formData.get("objetivo") ?? "");
+  const diet = String(formData.get("dieta") ?? "");
+  if (!isNutritionGoal(goal) || !isDietType(diet)) return null;
+  return {
+    objetivo: goal,
+    dieta: diet,
+    alergias: parseAllergies(formData.getAll("alergias").map(String)),
+    preferencias: parsePreferences(formData.getAll("preferencias").map(String)),
+  };
 }
 
 export function parseVotes(value: unknown): VoteRow[] {
@@ -176,6 +325,49 @@ export async function saveUsername(
     mode === "insert"
       ? await supabase.from("perfiles").insert({ user_id: userId, username: name })
       : await supabase.from("perfiles").update({ username: name }).eq("user_id", userId);
+  if (!result.error) return null;
+  return failure(result.error.message, result.error.code);
+}
+
+export async function saveSocialProfile(
+  supabase: SupabaseClient,
+  userId: string,
+  input: SocialProfileInput,
+): Promise<SocialFailure | null> {
+  const username = normalizeUsername(input.username);
+  const displayName = normalizeDisplayName(input.display_name);
+  if (!isUsername(username) || !isDisplayName(displayName)) return "invalid";
+  const result = await supabase
+    .from("perfiles")
+    .update({
+      username,
+      display_name: displayName,
+      bio: normalizeBio(input.bio) || null,
+      ciudad: normalizeCity(input.ciudad) || null,
+      intereses: parseInterests(input.intereses),
+    })
+    .eq("user_id", userId);
+  if (!result.error) return null;
+  return failure(result.error.message, result.error.code);
+}
+
+export async function saveNutrition(
+  supabase: SupabaseClient,
+  userId: string,
+  input: NutritionInput,
+): Promise<SocialFailure | null> {
+  if (!isNutritionGoal(input.objetivo) || !isDietType(input.dieta)) return "invalid";
+  const result = await supabase.from("perfil_nutricion").upsert(
+    {
+      user_id: userId,
+      objetivo: input.objetivo,
+      dieta: input.dieta,
+      alergias: parseAllergies(input.alergias),
+      preferencias: parsePreferences(input.preferencias),
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id" },
+  );
   if (!result.error) return null;
   return failure(result.error.message, result.error.code);
 }

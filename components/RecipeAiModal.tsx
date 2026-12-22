@@ -480,6 +480,7 @@ export function RecipeAiModal({
       {step === "brief" ? (
         <div className="grid gap-5">
           <p className={mutedText}>{t("aiIntro")}</p>
+          <p className={mutedText}>{t("aiProfileHint")}</p>
           <section>
             <SectionLabel>{t("aiQuestionMeal")}</SectionLabel>
             <div className="mt-2 flex flex-wrap gap-2">

@@ -33,7 +33,8 @@ export async function proxy(request: NextRequest) {
   if (!location) return response;
 
   const authRoute = location.rest === "/login" || location.rest === "/registro";
-  if (!user && !authRoute) {
+  const publicRoute = location.rest === "/" || authRoute;
+  if (!user && !publicRoute) {
     return redirectWithCookies(request, response, `/${location.locale}/login`);
   }
   if (user && authRoute) {

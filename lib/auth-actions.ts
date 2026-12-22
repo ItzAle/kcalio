@@ -4,7 +4,16 @@ import { redirect } from "next/navigation";
 import en from "@/messages/en.json";
 import es from "@/messages/es.json";
 import { routing } from "@/i18n/routing";
-import { isUsername, missingSocial, normalizeUsername, usernameAvailable } from "@/lib/social";
+import {
+  isDisplayName,
+  isUsername,
+  missingSocial,
+  normalizeDisplayName,
+  normalizeUsername,
+  nutritionFromForm,
+  profileFromForm,
+  usernameAvailable,
+} from "@/lib/social";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthFormState = {
@@ -90,9 +99,16 @@ export async function signUpAction(_prev: AuthFormState, formData: FormData): Pr
   const locale = localeFrom(formData);
   const { email, password } = credentials(formData);
   const username = normalizeUsername(String(formData.get("username") ?? ""));
+  const displayName = normalizeDisplayName(String(formData.get("display_name") ?? ""));
+  const profile = profileFromForm(formData);
+  const nutrition = nutritionFromForm(formData);
   if (!email || !password) return { error: text(locale, "missingFields"), info: "" };
   if (!username) return { error: text(locale, "missingUsername"), info: "" };
   if (!isUsername(username)) return { error: text(locale, "invalidUsername"), info: "" };
+  if (!displayName) return { error: text(locale, "missingDisplayName"), info: "" };
+  if (!isDisplayName(displayName)) return { error: text(locale, "invalidDisplayName"), info: "" };
+  if (!profile) return { error: text(locale, "invalidDisplayName"), info: "" };
+  if (!nutrition) return { error: text(locale, "missingNutrition"), info: "" };
   if (password.length < 6) return { error: text(locale, "weakPassword"), info: "" };
 
   const supabase = await createClient();
@@ -103,7 +119,19 @@ export async function signUpAction(_prev: AuthFormState, formData: FormData): Pr
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { username } },
+    options: {
+      data: {
+        username: profile.username,
+        display_name: profile.display_name,
+        bio: profile.bio,
+        ciudad: profile.ciudad,
+        intereses: profile.intereses,
+        objetivo: nutrition.objetivo,
+        dieta: nutrition.dieta,
+        alergias: nutrition.alergias,
+        preferencias: nutrition.preferencias,
+      },
+    },
   });
   if (error) return { error: text(locale, messageKey(error)), info: "" };
   if (!data.session) return { error: "", info: text(locale, "checkEmail") };
@@ -114,5 +142,5 @@ export async function signOutAction(formData: FormData) {
   const locale = localeFrom(formData);
   const supabase = await createClient();
   await supabase.auth.signOut();
-  redirect(`/${locale}/login`);
+  redirect(`/${locale}`);
 }

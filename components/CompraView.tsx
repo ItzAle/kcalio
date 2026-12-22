@@ -1,32 +1,47 @@
 "use client";
 
-import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { Check, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CategorySelect,
   EmptyState,
   Field,
+  FilterChip,
   PageHeader,
   SectionLabel,
   Status,
   UnitSelect,
-  buttonDanger,
   buttonPrimary,
+  buttonSecondary,
   cardClass,
   errorText,
   inputClass,
   mutedText,
 } from "@/components/ui";
 import { DATA_EVENT, notifyDataChanged } from "@/lib/events";
+import { formatNumber } from "@/lib/format";
 import { parseLista } from "@/lib/parse";
 import { createClient } from "@/lib/supabase/client";
-import { CATEGORIES, type Category, type ListaCompraItem, type Unit } from "@/lib/types";
+import { CATEGORIES, UNITS, type Category, type ListaCompraItem, type Unit } from "@/lib/types";
+
+type ListFilter = "all" | "pending" | "bought";
+
+function formatAmount(value: number, locale: string) {
+  return formatNumber(value, locale, Number.isInteger(value) ? 0 : 1);
+}
+
+function matchesQuery(item: ListaCompraItem, query: string, locale: string) {
+  if (!query) return true;
+  return item.nombre.toLocaleLowerCase(locale).includes(query);
+}
 
 export function CompraView() {
   const t = useTranslations("shopping");
   const common = useTranslations("common");
   const categories = useTranslations("categories");
   const units = useTranslations("units");
+  const locale = useLocale();
   const [items, setItems] = useState<ListaCompraItem[]>([]);
   const [nombre, setNombre] = useState("");
   const [categoria, setCategoria] = useState<Category>("otros");
@@ -35,6 +50,12 @@ export function CompraView() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<ListFilter>("all");
+  const [adding, setAdding] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftQty, setDraftQty] = useState("");
+  const [draftUnit, setDraftUnit] = useState<Unit>("ud");
 
   const load = useCallback(async () => {
     const supabase = createClient();
@@ -63,6 +84,29 @@ export function CompraView() {
       window.removeEventListener(DATA_EVENT, onUpdate);
     };
   }, [load]);
+
+  const pendingCount = items.filter((item) => !item.comprado).length;
+  const boughtCount = items.filter((item) => item.comprado).length;
+  const progress = items.length === 0 ? 0 : boughtCount / items.length;
+  const normalizedQuery = query.trim().toLocaleLowerCase(locale);
+
+  const visibleItems = useMemo(
+    () => items.filter((item) => matchesQuery(item, normalizedQuery, locale)),
+    [items, locale, normalizedQuery],
+  );
+  const pendingItems = visibleItems.filter((item) => !item.comprado);
+  const boughtItems = visibleItems.filter((item) => item.comprado);
+  const showPending = filter !== "bought";
+  const showBought = filter !== "pending";
+  const visiblePending = showPending ? pendingItems : [];
+  const visibleBought = showBought ? boughtItems : [];
+  const noVisible = visiblePending.length === 0 && visibleBought.length === 0;
+  const emptyVisibleMessage =
+    normalizedQuery || (filter === "all" && items.length > 0)
+      ? t("noMatch")
+      : filter === "bought"
+        ? t("emptyCart")
+        : t("allBought");
 
   async function addItem() {
     const amount = Number(cantidad.replace(",", "."));
@@ -93,6 +137,7 @@ export function CompraView() {
     }
     setNombre("");
     setCantidad("1");
+    setAdding(false);
     setStatus(t("saved"));
     notifyDataChanged();
   }
@@ -110,10 +155,11 @@ export function CompraView() {
     setItems((current) =>
       current.map((entry) => (entry.id === item.id ? { ...entry, comprado: !entry.comprado } : entry)),
     );
+    setEditingId((current) => (current === item.id ? null : current));
   }
 
-  async function updateAmount(item: ListaCompraItem, nextCantidad: string, nextUnidad: Unit) {
-    const amount = Number(nextCantidad.replace(",", "."));
+  async function saveAmount(item: ListaCompraItem) {
+    const amount = Number(draftQty.replace(",", "."));
     if (!Number.isFinite(amount) || amount <= 0) {
       setError(common("invalidNumber"));
       return;
@@ -121,7 +167,7 @@ export function CompraView() {
     const supabase = createClient();
     const { error: updateError } = await supabase
       .from("lista_compra")
-      .update({ cantidad: amount, unidad: nextUnidad })
+      .update({ cantidad: amount, unidad: draftUnit })
       .eq("id", item.id);
     if (updateError) {
       setError(common("error"));
@@ -129,11 +175,26 @@ export function CompraView() {
     }
     setItems((current) =>
       current.map((entry) =>
-        entry.id === item.id ? { ...entry, cantidad: amount, unidad: nextUnidad } : entry,
+        entry.id === item.id ? { ...entry, cantidad: amount, unidad: draftUnit } : entry,
       ),
     );
+    setEditingId(null);
     setError("");
     setStatus(t("saved"));
+  }
+
+  async function removeItem(item: ListaCompraItem) {
+    if (!window.confirm(t("removeConfirm"))) return;
+    const supabase = createClient();
+    const { error: deleteError } = await supabase.from("lista_compra").delete().eq("id", item.id);
+    if (deleteError) {
+      setError(common("error"));
+      return;
+    }
+    setItems((current) => current.filter((entry) => entry.id !== item.id));
+    setEditingId((current) => (current === item.id ? null : current));
+    setStatus(t("saved"));
+    notifyDataChanged();
   }
 
   async function clearBought() {
@@ -148,101 +209,242 @@ export function CompraView() {
     notifyDataChanged();
   }
 
-  return (
-    <div>
-      <PageHeader
-        title={t("title")}
-        subtitle={t("subtitle")}
-        action={
-          <button type="button" className={buttonDanger} onClick={clearBought}>
-            {t("clearBought")}
+  function openEdit(item: ListaCompraItem) {
+    setEditingId(item.id);
+    setDraftQty(String(item.cantidad));
+    setDraftUnit(item.unidad);
+  }
+
+  function renderRow(item: ListaCompraItem) {
+    const editing = editingId === item.id;
+    return (
+      <li
+        key={item.id}
+        className={`${cardClass} flex flex-col gap-3`}
+      >
+        <div className="flex items-start gap-3">
+          <button
+            type="button"
+            className={`mt-0.5 grid h-11 w-11 shrink-0 place-items-center rounded-2xl border transition active:scale-[0.98] ${
+              item.comprado
+                ? "border-lime bg-lime text-lime-ink"
+                : "border-line bg-background text-transparent"
+            }`}
+            aria-pressed={item.comprado}
+            aria-label={item.comprado ? t("unmarkBought") : t("markBought")}
+            onClick={() => void toggle(item)}
+          >
+            <Check className="h-5 w-5" aria-hidden />
           </button>
-        }
-      />
+          <div className="min-w-0 flex-1">
+            <p className={item.comprado ? "text-muted line-through" : "font-semibold"}>{item.nombre}</p>
+            {editing ? null : (
+              <p className="mt-1 font-display text-2xl font-bold leading-none text-kcal">
+                {formatAmount(item.cantidad, locale)}
+                <span className="ml-1 text-sm font-semibold text-muted">{units(item.unidad)}</span>
+              </p>
+            )}
+          </div>
+          <div className="flex shrink-0 gap-1">
+            <button
+              type="button"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-line bg-background text-ink transition active:scale-[0.98]"
+              aria-label={t("editAmount")}
+              onClick={() => (editing ? setEditingId(null) : openEdit(item))}
+            >
+              <Pencil className="h-4 w-4" aria-hidden />
+            </button>
+            <button
+              type="button"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-line bg-background text-danger transition active:scale-[0.98]"
+              aria-label={t("removeItem")}
+              onClick={() => void removeItem(item)}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
+        </div>
+        {editing ? (
+          <form
+            className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void saveAmount(item);
+            }}
+          >
+            <Field label={t("quantity")}>
+              <input
+                className={inputClass}
+                inputMode="decimal"
+                value={draftQty}
+                onChange={(event) => setDraftQty(event.target.value)}
+              />
+            </Field>
+            <Field label={t("unit")}>
+              <select
+                className={inputClass}
+                value={draftUnit}
+                onChange={(event) => setDraftUnit(event.target.value as Unit)}
+              >
+                {UNITS.map((unit) => (
+                  <option key={unit} value={unit}>
+                    {units(unit)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <button type="submit" className={`${buttonPrimary} sm:self-end`}>
+              {t("doneEdit")}
+            </button>
+          </form>
+        ) : null}
+      </li>
+    );
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-3xl">
+      <PageHeader title={t("title")} subtitle={t("subtitle")} />
       <Status>{status}</Status>
       {error ? <p className={`mb-4 ${errorText}`}>{error}</p> : null}
-      <form
-        className={`${cardClass} mb-6 grid gap-3 sm:grid-cols-2`}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void addItem();
-        }}
-      >
-        <Field label={t("customName")}>
-          <input className={inputClass} value={nombre} onChange={(event) => setNombre(event.target.value)} />
-        </Field>
-        <CategorySelect label={common("category")} value={categoria} onChange={setCategoria} />
-        <Field label={t("quantity")}>
-          <input
-            className={inputClass}
-            inputMode="decimal"
-            value={cantidad}
-            onChange={(event) => setCantidad(event.target.value)}
-          />
-        </Field>
-        <UnitSelect label={t("unit")} value={unidad} onChange={setUnidad} />
-        <button type="submit" className={buttonPrimary}>
-          {t("addItem")}
-        </button>
-      </form>
+
       {loading ? <p className={mutedText}>{common("loading")}</p> : null}
+
       {!loading && items.length === 0 ? <EmptyState>{t("empty")}</EmptyState> : null}
-      <div className="space-y-6">
-        {CATEGORIES.map((group) => {
-          const groupItems = items.filter((item) => item.categoria === group);
-          if (groupItems.length === 0) return null;
-          return (
-            <section key={group}>
-              <h2 className="mb-2">
-                <SectionLabel>{categories(group)}</SectionLabel>
-              </h2>
-              <ul className="space-y-2">
-                {groupItems.map((item) => (
-                  <li
-                    key={item.id}
-                    className={`${cardClass} flex flex-col gap-3 sm:flex-row sm:items-center`}
-                  >
-                    <label className="flex min-w-0 flex-1 items-center gap-3">
-                      <input
-                        type="checkbox"
-                        className="h-5 w-5 accent-lime"
-                        checked={item.comprado}
-                        aria-label={item.comprado ? t("bought") : t("pending")}
-                        onChange={() => toggle(item)}
-                      />
-                      <span className={item.comprado ? "text-muted line-through" : "font-semibold"}>
-                        {item.nombre}
-                      </span>
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        className={`${inputClass} w-24`}
-                        inputMode="decimal"
-                        defaultValue={item.cantidad}
-                        aria-label={t("quantity")}
-                        key={`${item.id}-${item.cantidad}`}
-                        onBlur={(event) => updateAmount(item, event.target.value, item.unidad)}
-                      />
-                      <select
-                        className={`${inputClass} w-24`}
-                        value={item.unidad}
-                        aria-label={t("unit")}
-                        onChange={(event) => updateAmount(item, String(item.cantidad), event.target.value as Unit)}
-                      >
-                        {(["g", "kg", "ml", "l", "ud"] as const).map((unit) => (
-                          <option key={unit} value={unit}>
-                            {units(unit)}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
-      </div>
+
+      {!loading && items.length > 0 ? (
+        <section className={`${cardClass} mb-4`}>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="font-display text-5xl font-bold leading-none">{formatNumber(pendingCount, locale)}</p>
+              <p className="mt-2 text-sm font-semibold text-muted">{t("toBuy")}</p>
+            </div>
+            <p className="text-sm font-semibold text-muted">
+              {t("progress", { pending: pendingCount, bought: boughtCount })}
+            </p>
+          </div>
+          <div
+            className="mt-4 h-2 overflow-hidden rounded-full bg-background"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={items.length}
+            aria-valuenow={boughtCount}
+            aria-label={t("progress", { pending: pendingCount, bought: boughtCount })}
+          >
+            <span
+              className="bar-fill block h-full rounded-full bg-lime"
+              style={{ width: `${Math.round(progress * 100)}%` }}
+            />
+          </div>
+          <p className="mt-4 text-sm leading-relaxed text-muted">{t("hintCheck")}</p>
+          <p className="mt-1 text-sm leading-relaxed text-muted">{t("hintClear")}</p>
+          {pendingCount === 0 ? <p className="mt-3 text-sm font-semibold text-kcal">{t("allBought")}</p> : null}
+          {boughtCount > 0 ? (
+            <button
+              type="button"
+              className={`${pendingCount === 0 ? buttonPrimary : buttonSecondary} mt-4 w-full sm:w-auto sm:self-start`}
+              onClick={() => void clearBought()}
+            >
+              {t("clearBought")}
+            </button>
+          ) : null}
+        </section>
+      ) : null}
+
+      {!loading ? (
+        <div className="mb-4 flex flex-col gap-3">
+          {items.length > 0 ? (
+            <>
+              <label className="relative block">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
+                <input
+                  className={`${inputClass} pl-10`}
+                  value={query}
+                  placeholder={t("searchPlaceholder")}
+                  aria-label={t("searchPlaceholder")}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </label>
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                <FilterChip active={filter === "all"} label={t("filterAll")} onClick={() => setFilter("all")} />
+                <FilterChip active={filter === "pending"} label={t("toBuy")} onClick={() => setFilter("pending")} />
+                <FilterChip active={filter === "bought"} label={t("inCart")} onClick={() => setFilter("bought")} />
+              </div>
+            </>
+          ) : null}
+          <button
+            type="button"
+            className={`${adding ? buttonSecondary : buttonPrimary} w-full sm:w-auto sm:self-start`}
+            onClick={() => setAdding((current) => !current)}
+          >
+            <Plus className="h-4 w-4" aria-hidden />
+            {adding ? t("hideAdd") : t("showAdd")}
+          </button>
+        </div>
+      ) : null}
+
+      {adding ? (
+        <form
+          className={`${cardClass} mb-6 grid gap-3 sm:grid-cols-2`}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void addItem();
+          }}
+        >
+          <Field label={t("customName")}>
+            <input className={inputClass} value={nombre} onChange={(event) => setNombre(event.target.value)} />
+          </Field>
+          <CategorySelect label={common("category")} value={categoria} onChange={setCategoria} />
+          <Field label={t("quantity")}>
+            <input
+              className={inputClass}
+              inputMode="decimal"
+              value={cantidad}
+              onChange={(event) => setCantidad(event.target.value)}
+            />
+          </Field>
+          <UnitSelect label={t("unit")} value={unidad} onChange={setUnidad} />
+          <button type="submit" className={buttonPrimary}>
+            {t("addItem")}
+          </button>
+        </form>
+      ) : null}
+
+      {!loading && items.length > 0 && noVisible ? <EmptyState>{emptyVisibleMessage}</EmptyState> : null}
+
+      {!loading && visiblePending.length > 0 ? (
+        <section className="mb-8">
+          <h2 className="mb-3">
+            <SectionLabel>{t("toBuy")}</SectionLabel>
+          </h2>
+          <div className="space-y-6">
+            {CATEGORIES.map((group) => {
+              const groupItems = visiblePending.filter((item) => item.categoria === group);
+              if (groupItems.length === 0) return null;
+              return (
+                <section key={group}>
+                  <div className="mb-2 flex items-baseline justify-between gap-3">
+                    <h3>
+                      <SectionLabel>{categories(group)}</SectionLabel>
+                    </h3>
+                    <span className="text-xs font-semibold text-muted">{formatNumber(groupItems.length, locale)}</span>
+                  </div>
+                  <ul className="space-y-2">{groupItems.map(renderRow)}</ul>
+                </section>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
+      {!loading && visibleBought.length > 0 ? (
+        <section>
+          <h2 className="mb-3">
+            <SectionLabel>{t("inCart")}</SectionLabel>
+          </h2>
+          <ul className="space-y-2">{visibleBought.map(renderRow)}</ul>
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -29,6 +29,33 @@ export type ShoppingOrigin = (typeof SHOPPING_ORIGINS)[number];
 export const UNITS = ["g", "kg", "ml", "l", "ud"] as const;
 export type Unit = (typeof UNITS)[number];
 
+export const COOKING_INTERESTS = [
+  "casera",
+  "rapida",
+  "batch",
+  "reposteria",
+  "internacional",
+  "saludable",
+] as const;
+export type CookingInterest = (typeof COOKING_INTERESTS)[number];
+
+export const NUTRITION_GOALS = ["perder", "mantener", "ganar", "comer_mejor"] as const;
+export type NutritionGoal = (typeof NUTRITION_GOALS)[number];
+
+export const DIET_TYPES = ["omnivora", "vegetariana", "vegana", "pescetariana"] as const;
+export type DietType = (typeof DIET_TYPES)[number];
+
+export const ALLERGIES = ["gluten", "lactosa", "frutos_secos", "huevo", "marisco", "soja"] as const;
+export type Allergy = (typeof ALLERGIES)[number];
+
+export const FOOD_PREFERENCES = ["picante", "sin_picante", "pocos_ingredientes", "alto_proteina"] as const;
+export type FoodPreference = (typeof FOOD_PREFERENCES)[number];
+
+export const DISPLAY_NAME_MIN = 2;
+export const DISPLAY_NAME_MAX = 40;
+export const BIO_MAX = 160;
+export const CITY_MAX = 60;
+
 export const DEFAULT_DISTRIBUTION: Record<MealType, number> = {
   desayuno: 490,
   almuerzo: 370,
@@ -189,4 +216,24 @@ export function isShoppingOrigin(value: string): value is ShoppingOrigin {
 
 export function isUnit(value: string): value is Unit {
   return UNITS.some((unit) => unit === value);
+}
+
+export function isCookingInterest(value: string): value is CookingInterest {
+  return COOKING_INTERESTS.some((interest) => interest === value);
+}
+
+export function isNutritionGoal(value: string): value is NutritionGoal {
+  return NUTRITION_GOALS.some((goal) => goal === value);
+}
+
+export function isDietType(value: string): value is DietType {
+  return DIET_TYPES.some((diet) => diet === value);
+}
+
+export function isAllergy(value: string): value is Allergy {
+  return ALLERGIES.some((allergy) => allergy === value);
+}
+
+export function isFoodPreference(value: string): value is FoodPreference {
+  return FOOD_PREFERENCES.some((preference) => preference === value);
 }

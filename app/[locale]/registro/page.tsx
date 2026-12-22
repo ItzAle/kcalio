@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { locale as rootLocale } from "next/root-params";
-import { AuthForm } from "@/components/AuthForm";
+import { RegisterWizard } from "@/components/RegisterWizard";
 import { ConfigMissing } from "@/components/ConfigMissing";
 import { PageFallback } from "@/components/PageFallback";
 import { createClient } from "@/lib/supabase/server";
@@ -23,5 +23,5 @@ async function RegisterScreen() {
     const current = await rootLocale();
     redirect(`/${current}`);
   }
-  return <AuthForm mode="register" />;
+  return <RegisterWizard />;
 }

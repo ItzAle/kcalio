@@ -586,3 +586,174 @@ revoke all on table public.navidad_compra from anon;
 grant select, insert, update, delete on table public.navidad_platos to authenticated;
 grant select, insert, update, delete on table public.navidad_ingredientes to authenticated;
 grant select, insert, update, delete on table public.navidad_compra to authenticated;
+
+-- Perfil social público y nutrición privada.
+-- Vuelve a ejecutar este bloque si la base ya existía.
+
+alter table public.perfiles add column if not exists display_name text;
+alter table public.perfiles add column if not exists bio text;
+alter table public.perfiles add column if not exists ciudad text;
+alter table public.perfiles add column if not exists intereses text[] not null default '{}';
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'perfiles_display_name_len'
+  ) then
+    alter table public.perfiles
+      add constraint perfiles_display_name_len
+      check (
+        display_name is null
+        or char_length(btrim(display_name)) between 2 and 40
+      );
+  end if;
+  if not exists (
+    select 1 from pg_constraint where conname = 'perfiles_bio_len'
+  ) then
+    alter table public.perfiles
+      add constraint perfiles_bio_len
+      check (bio is null or char_length(bio) <= 160);
+  end if;
+  if not exists (
+    select 1 from pg_constraint where conname = 'perfiles_ciudad_len'
+  ) then
+    alter table public.perfiles
+      add constraint perfiles_ciudad_len
+      check (ciudad is null or char_length(ciudad) <= 60);
+  end if;
+  if not exists (
+    select 1 from pg_constraint where conname = 'perfiles_intereses_allowed'
+  ) then
+    alter table public.perfiles
+      add constraint perfiles_intereses_allowed
+      check (
+        intereses <@ array['casera', 'rapida', 'batch', 'reposteria', 'internacional', 'saludable']::text[]
+      );
+  end if;
+end $$;
+
+create table if not exists public.perfil_nutricion (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  objetivo text not null check (objetivo in ('perder', 'mantener', 'ganar', 'comer_mejor')),
+  dieta text not null check (dieta in ('omnivora', 'vegetariana', 'vegana', 'pescetariana')),
+  alergias text[] not null default '{}',
+  preferencias text[] not null default '{}',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint perfil_nutricion_alergias_allowed check (
+    alergias <@ array['gluten', 'lactosa', 'frutos_secos', 'huevo', 'marisco', 'soja']::text[]
+  ),
+  constraint perfil_nutricion_preferencias_allowed check (
+    preferencias <@ array['picante', 'sin_picante', 'pocos_ingredientes', 'alto_proteina']::text[]
+  )
+);
+
+alter table public.perfil_nutricion enable row level security;
+
+drop policy if exists perfil_nutricion_own on public.perfil_nutricion;
+create policy perfil_nutricion_own
+on public.perfil_nutricion
+for all
+to authenticated
+using (auth.uid() = user_id)
+with check (auth.uid() = user_id);
+
+revoke all on table public.perfil_nutricion from anon;
+grant select, insert, update, delete on table public.perfil_nutricion to authenticated;
+
+create or replace function public.meta_text_array(meta jsonb, key text, allowed text[])
+returns text[]
+language sql
+immutable
+as $$
+  select coalesce(
+    array(
+      select distinct value
+      from jsonb_array_elements_text(
+        case
+          when jsonb_typeof(meta -> key) = 'array' then meta -> key
+          else '[]'::jsonb
+        end
+      ) as value
+      where value = any (allowed)
+    ),
+    '{}'::text[]
+  );
+$$;
+
+revoke all on function public.meta_text_array(jsonb, text, text[]) from public;
+revoke all on function public.meta_text_array(jsonb, text, text[]) from anon, authenticated;
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  raw_name text;
+  raw_display text;
+  raw_bio text;
+  raw_city text;
+  raw_interests text[];
+  raw_goal text;
+  raw_diet text;
+  raw_allergies text[];
+  raw_prefs text[];
+begin
+  raw_name := lower(btrim(coalesce(new.raw_user_meta_data ->> 'username', '')));
+  if raw_name !~ '^[a-z0-9_]{3,20}$' then
+    return new;
+  end if;
+
+  raw_display := nullif(btrim(coalesce(new.raw_user_meta_data ->> 'display_name', '')), '');
+  if raw_display is not null and char_length(raw_display) not between 2 and 40 then
+    raw_display := null;
+  end if;
+  raw_bio := nullif(left(btrim(coalesce(new.raw_user_meta_data ->> 'bio', '')), 160), '');
+  raw_city := nullif(left(btrim(coalesce(new.raw_user_meta_data ->> 'ciudad', '')), 60), '');
+  raw_interests := public.meta_text_array(
+    new.raw_user_meta_data,
+    'intereses',
+    array['casera', 'rapida', 'batch', 'reposteria', 'internacional', 'saludable']
+  );
+
+  begin
+    insert into public.perfiles (user_id, username, display_name, bio, ciudad, intereses)
+    values (new.id, raw_name, raw_display, raw_bio, raw_city, raw_interests);
+  exception
+    when unique_violation then
+      raise exception 'username_taken';
+  end;
+
+  raw_goal := coalesce(new.raw_user_meta_data ->> 'objetivo', '');
+  raw_diet := coalesce(new.raw_user_meta_data ->> 'dieta', '');
+  if raw_goal in ('perder', 'mantener', 'ganar', 'comer_mejor')
+     and raw_diet in ('omnivora', 'vegetariana', 'vegana', 'pescetariana') then
+    raw_allergies := public.meta_text_array(
+      new.raw_user_meta_data,
+      'alergias',
+      array['gluten', 'lactosa', 'frutos_secos', 'huevo', 'marisco', 'soja']
+    );
+    raw_prefs := public.meta_text_array(
+      new.raw_user_meta_data,
+      'preferencias',
+      array['picante', 'sin_picante', 'pocos_ingredientes', 'alto_proteina']
+    );
+    insert into public.perfil_nutricion (user_id, objetivo, dieta, alergias, preferencias)
+    values (new.id, raw_goal, raw_diet, raw_allergies, raw_prefs)
+    on conflict (user_id) do update
+    set
+      objetivo = excluded.objetivo,
+      dieta = excluded.dieta,
+      alergias = excluded.alergias,
+      preferencias = excluded.preferencias,
+      updated_at = now();
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.handle_new_user() from public;
+revoke all on function public.handle_new_user() from anon, authenticated;

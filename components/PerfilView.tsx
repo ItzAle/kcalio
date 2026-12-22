@@ -1,14 +1,16 @@
 "use client";
 
-import { ThumbsUp } from "lucide-react";
+import { MapPin, Pencil, ThumbsUp } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CommunityRecipeModal } from "@/components/CommunityPieces";
 import {
   EmptyState,
+  FilterChip,
   Modal,
   buttonPrimary,
   buttonSecondary,
+  cardClass,
   errorText,
   inputClass,
   mutedText,
@@ -18,23 +20,56 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { DATA_EVENT } from "@/lib/events";
 import { asNumber, asRecord, asString } from "@/lib/parse";
 import {
+  PROFILE_SELECT,
   indexVotes,
+  isDisplayName,
   isUsername,
   missingSocial,
+  normalizeBio,
+  normalizeCity,
+  normalizeDisplayName,
   normalizeUsername,
   collapseCommunityRecipes,
   parseCommunityRecipes,
+  parseInterests,
+  parseNutrition,
+  parseProfile,
   parseProfiles,
   parseVotes,
+  saveNutrition,
+  saveSocialProfile,
   saveUsername,
   setFollow,
   toggleVote,
   type CommunityRecipe,
+  type NutritionRow,
   type ProfileRow,
   type SocialFailure,
   type VoteRow,
 } from "@/lib/social";
 import { createClient } from "@/lib/supabase/client";
+import {
+  ALLERGIES,
+  BIO_MAX,
+  CITY_MAX,
+  COOKING_INTERESTS,
+  DIET_TYPES,
+  DISPLAY_NAME_MAX,
+  FOOD_PREFERENCES,
+  NUTRITION_GOALS,
+  type Allergy,
+  type CookingInterest,
+  type DietType,
+  type FoodPreference,
+  type NutritionGoal,
+} from "@/lib/types";
+
+const textareaClass =
+  "min-h-24 w-full rounded-2xl border border-line bg-background px-3 py-3 text-base text-ink outline-none transition focus:border-lime focus:ring-2 focus:ring-lime/40";
+
+function toggleValue<T extends string>(list: T[], value: T) {
+  return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+}
 
 type IngredientLine = {
   id: string;
@@ -74,6 +109,11 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
   const validRequest = mine || isUsername(requested);
   const [profileId, setProfileId] = useState("");
   const [profileName, setProfileName] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [bio, setBio] = useState("");
+  const [city, setCity] = useState("");
+  const [interests, setInterests] = useState<CookingInterest[]>([]);
+  const [nutrition, setNutrition] = useState<NutritionRow | null>(null);
   const [recipes, setRecipes] = useState<CommunityRecipe[]>([]);
   const [lines, setLines] = useState<IngredientLine[]>([]);
   const [votes, setVotes] = useState<VoteRow[]>([]);
@@ -88,6 +128,14 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const [editName, setEditName] = useState("");
+  const [editDisplayName, setEditDisplayName] = useState("");
+  const [editBio, setEditBio] = useState("");
+  const [editCity, setEditCity] = useState("");
+  const [editInterests, setEditInterests] = useState<CookingInterest[]>([]);
+  const [editGoal, setEditGoal] = useState<NutritionGoal | "">("");
+  const [editDiet, setEditDiet] = useState<DietType | "">("");
+  const [editAllergies, setEditAllergies] = useState<Allergy[]>([]);
+  const [editPreferences, setEditPreferences] = useState<FoodPreference[]>([]);
   const [editing, setEditing] = useState(false);
   const [editPending, setEditPending] = useState(false);
   const [followPending, setFollowPending] = useState(false);
@@ -108,25 +156,30 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
     const { data: userData } = await supabase.auth.getUser();
     const currentUser = userData.user?.id ?? "";
     const profileQuery = mine
-      ? supabase.from("perfiles").select("user_id, username").eq("user_id", currentUser).maybeSingle()
-      : supabase.from("perfiles").select("user_id, username").eq("username", requested).maybeSingle();
+      ? supabase.from("perfiles").select(PROFILE_SELECT).eq("user_id", currentUser).maybeSingle()
+      : supabase.from("perfiles").select(PROFILE_SELECT).eq("username", requested).maybeSingle();
     const mineQuery = mine
       ? Promise.resolve({ data: null, error: null })
       : currentUser
         ? supabase.from("perfiles").select("username").eq("user_id", currentUser).maybeSingle()
         : Promise.resolve({ data: null, error: null });
-    const [profileResult, mineResult] = await Promise.all([profileQuery, mineQuery]);
-    if (profileResult.error || mineResult.error) {
-      const message = profileResult.error?.message ?? mineResult.error?.message ?? "";
+    const nutritionQuery =
+      mine && currentUser
+        ? supabase.from("perfil_nutricion").select("user_id, objetivo, dieta, alergias, preferencias").eq("user_id", currentUser).maybeSingle()
+        : Promise.resolve({ data: null, error: null });
+    const [profileResult, mineResult, nutritionResult] = await Promise.all([profileQuery, mineQuery, nutritionQuery]);
+    if (profileResult.error || mineResult.error || nutritionResult.error) {
+      const message =
+        profileResult.error?.message ?? mineResult.error?.message ?? nutritionResult.error?.message ?? "";
       setError(missingSocial(message) ? community("missingSocial") : common("error"));
       setNeedsName(false);
       setLoading(false);
       return;
     }
-    const profile = asRecord(profileResult.data);
-    const foundId = profile ? asString(profile.user_id) : "";
-    const foundName = profile ? normalizeUsername(asString(profile.username)) : "";
-    if (!foundId || !isUsername(foundName)) {
+    const profile = parseProfile(profileResult.data);
+    const foundId = profile?.user_id ?? "";
+    const foundName = profile?.username ?? "";
+    if (!foundId || !isUsername(foundName) || !profile) {
       setUserId(currentUser);
       setNeedsName(mine);
       setMissing(!mine);
@@ -164,11 +217,25 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
       setLoading(false);
       return;
     }
+    const nutritionRow = mine ? parseNutrition(nutritionResult.data) : null;
     setUserId(currentUser);
     setMyUsername(isUsername(ownName) ? ownName : "");
     setProfileId(foundId);
     setProfileName(foundName);
+    setDisplayName(profile.display_name ?? "");
+    setBio(profile.bio ?? "");
+    setCity(profile.ciudad ?? "");
+    setInterests(profile.intereses);
+    setNutrition(nutritionRow);
     setEditName(foundName);
+    setEditDisplayName(profile.display_name ?? "");
+    setEditBio(profile.bio ?? "");
+    setEditCity(profile.ciudad ?? "");
+    setEditInterests(profile.intereses);
+    setEditGoal(nutritionRow?.objetivo ?? "");
+    setEditDiet(nutritionRow?.dieta ?? "");
+    setEditAllergies(nutritionRow?.alergias ?? []);
+    setEditPreferences(nutritionRow?.preferencias ?? []);
     setRecipes(parseCommunityRecipes(recipeResult.data));
     setLines(parseLines(ingredientResult.data));
     setVotes(parseVotes(voteResult.data));
@@ -199,7 +266,32 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
   );
   const isSelf = Boolean(userId && profileId && userId === profileId);
   const canVote = Boolean(myUsername);
-  const letter = (profileName || requested || "?").slice(0, 1).toLocaleUpperCase(locale);
+  const letter = (displayName || profileName || requested || "?").slice(0, 1).toLocaleUpperCase(locale);
+
+  function resetEditFields() {
+    setEditName(profileName);
+    setEditDisplayName(displayName);
+    setEditBio(bio);
+    setEditCity(city);
+    setEditInterests(interests);
+    setEditGoal(nutrition?.objetivo ?? "");
+    setEditDiet(nutrition?.dieta ?? "");
+    setEditAllergies(nutrition?.alergias ?? []);
+    setEditPreferences(nutrition?.preferencias ?? []);
+  }
+
+  function openEditor() {
+    resetEditFields();
+    setError("");
+    setNotice("");
+    setEditing(true);
+  }
+
+  function closeEditor() {
+    if (editPending) return;
+    resetEditFields();
+    setEditing(false);
+  }
 
   function failureText(kind: SocialFailure) {
     if (kind === "invalid") return auth("invalidUsername");
@@ -216,22 +308,74 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
       setError(auth("invalidUsername"));
       return;
     }
-    if (mode === "update" && name === profileName) {
-      setEditing(false);
+    if (mode === "insert") {
+      setEditPending(true);
+      setError("");
+      setNotice("");
+      const result = await saveUsername(createClient(), userId, name, mode);
+      setEditPending(false);
+      if (result) {
+        setError(failureText(result));
+        return;
+      }
+      setNotice(t("saved"));
+      await load();
+      return;
+    }
+    const nextDisplay = normalizeDisplayName(editDisplayName);
+    if (!nextDisplay) {
+      setError(auth("missingDisplayName"));
+      return;
+    }
+    if (!isDisplayName(nextDisplay)) {
+      setError(auth("invalidDisplayName"));
+      return;
+    }
+    if (mine && ((editGoal && !editDiet) || (!editGoal && editDiet))) {
+      setError(auth("missingNutrition"));
       return;
     }
     setEditPending(true);
     setError("");
     setNotice("");
-    const result = await saveUsername(createClient(), userId, name, mode);
-    setEditPending(false);
-    if (result) {
-      setError(failureText(result));
+    const supabase = createClient();
+    if (name !== profileName) {
+      const taken = await saveUsername(supabase, userId, name, "update");
+      if (taken) {
+        setEditPending(false);
+        setError(failureText(taken));
+        return;
+      }
+    }
+    const social = await saveSocialProfile(supabase, userId, {
+      username: name,
+      display_name: nextDisplay,
+      bio: normalizeBio(editBio),
+      ciudad: normalizeCity(editCity),
+      intereses: parseInterests(editInterests),
+    });
+    if (social) {
+      setEditPending(false);
+      setError(failureText(social));
       return;
     }
+    if (mine && editGoal && editDiet) {
+      const savedNutrition = await saveNutrition(supabase, userId, {
+        objetivo: editGoal,
+        dieta: editDiet,
+        alergias: editAllergies,
+        preferencias: editPreferences,
+      });
+      if (savedNutrition) {
+        setEditPending(false);
+        setError(failureText(savedNutrition));
+        return;
+      }
+    }
+    setEditPending(false);
     setNotice(t("saved"));
     setEditing(false);
-    if (mode === "update" && !mine) {
+    if (!mine) {
       router.replace(`/comunidad/u/${name}`);
       return;
     }
@@ -294,7 +438,7 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
       setPeopleLoading(false);
       return;
     }
-    const listed = await supabase.from("perfiles").select("user_id, username").in("user_id", ids);
+    const listed = await supabase.from("perfiles").select(PROFILE_SELECT).in("user_id", ids);
     setPeopleLoading(false);
     if (listed.error) {
       setError(missingSocial(listed.error.message) ? community("missingSocial") : common("error"));
@@ -307,7 +451,7 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
 
   if (!loading && missing) {
     return (
-      <div>
+      <div className={`${cardClass} mx-auto max-w-lg text-center`}>
         <p className="font-display text-4xl font-bold">@{requested || username}</p>
         <p className="mt-2 text-base text-muted">{t("subtitle")}</p>
         <div className="mt-6">
@@ -328,7 +472,7 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
           <p className="mt-2 text-base text-muted">{t("setupHint")}</p>
         </div>
         {error ? <p className={`mb-4 ${errorText}`}>{error}</p> : null}
-        <form onSubmit={(event) => void saveName(event, "insert")} className="rounded-3xl border border-line bg-surface p-4 shadow-card">
+        <form onSubmit={(event) => void saveName(event, "insert")} className={`${cardClass} rounded-3xl`}>
           <label className="block text-base">
             <span className="mb-1.5 block text-sm font-semibold">{auth("username")}</span>
             <input
@@ -352,64 +496,234 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
   }
 
   return (
-    <div>
-      {error ? <p className={`mb-4 ${errorText}`}>{error}</p> : null}
+    <div className="mx-auto w-full max-w-4xl">
+      {error && !editing ? <p className={`mb-4 ${errorText}`}>{error}</p> : null}
       {notice ? <p className="mb-4 text-sm font-semibold text-kcal">{notice}</p> : null}
       {loading ? <p className={mutedText}>{common("loading")}</p> : null}
       {!loading && profileId ? (
         <>
-          <header className="flex items-center gap-4">
-            <span className="grid h-20 w-20 shrink-0 place-items-center rounded-full bg-lime font-display text-4xl font-bold text-lime-ink sm:h-24 sm:w-24 sm:text-5xl">
-              {letter}
-            </span>
-            <div className="grid min-w-0 flex-1 grid-cols-3 text-center">
-              <div>
-                <span className="block font-display text-2xl font-bold leading-none">
-                  {formatNumber(visibleRecipes.length, locale)}
-                </span>
-                <span className="mt-1 block text-xs font-semibold text-muted">{t("statRecipes")}</span>
+          <section className={`${cardClass} overflow-hidden p-0`}>
+            <div className="h-20 bg-[radial-gradient(circle_at_12%_20%,rgb(198_239_45_/_0.35),transparent_42%)] sm:h-24" />
+            <div className="px-4 pb-5 sm:px-6">
+              <div className="-mt-10 flex flex-col gap-4 sm:-mt-12 sm:flex-row sm:items-end sm:justify-between">
+                <div className="flex items-end gap-4">
+                  <span className="grid h-20 w-20 shrink-0 place-items-center rounded-full border-4 border-surface bg-lime font-display text-4xl font-bold text-lime-ink sm:h-24 sm:w-24 sm:text-5xl">
+                    {letter}
+                  </span>
+                  <div className="min-w-0 pb-1">
+                    <h1 className="font-display text-4xl font-bold leading-none">
+                      {displayName || `@${profileName}`}
+                    </h1>
+                    {displayName ? <p className="mt-1 text-sm font-semibold text-muted">@{profileName}</p> : null}
+                  </div>
+                </div>
+                {isSelf ? (
+                  <button type="button" className={`${buttonSecondary} w-full sm:w-auto`} onClick={openEditor}>
+                    <Pencil className="h-4 w-4" aria-hidden />
+                    {t("editProfile")}
+                  </button>
+                ) : canVote ? (
+                  <button
+                    type="button"
+                    className={`${following ? buttonSecondary : buttonPrimary} w-full sm:w-auto`}
+                    disabled={followPending}
+                    onClick={() => void follow()}
+                  >
+                    {followPending ? auth("pending") : following ? t("unfollow") : t("follow")}
+                  </button>
+                ) : (
+                  <p className={mutedText}>
+                    {community("needUsername")}{" "}
+                    <Link href="/perfil" className="font-semibold text-ink">
+                      {community("yourProfile")}
+                    </Link>
+                  </p>
+                )}
               </div>
-              <button type="button" className="min-w-0" onClick={() => void openPeople("followers")}>
-                <span className="block font-display text-2xl font-bold leading-none">
-                  {formatNumber(followers, locale)}
-                </span>
-                <span className="mt-1 block text-xs font-semibold text-muted">{t("statFollowers")}</span>
+
+              {bio ? <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink">{bio}</p> : null}
+              {city ? (
+                <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-muted">
+                  <MapPin className="h-4 w-4" aria-hidden />
+                  {city}
+                </p>
+              ) : null}
+              {interests.length > 0 ? (
+                <ul className="mt-4 flex flex-wrap gap-2">
+                  {interests.map((interest) => (
+                    <li
+                      key={interest}
+                      className="rounded-2xl bg-background px-3 py-1.5 text-sm font-semibold text-ink"
+                    >
+                      {t(`interest_${interest}`)}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+
+              <div className="mt-5 grid grid-cols-3 gap-2">
+                <div className="rounded-2xl bg-background px-3 py-3 text-center">
+                  <span className="block font-display text-3xl font-bold leading-none">
+                    {formatNumber(visibleRecipes.length, locale)}
+                  </span>
+                  <span className="mt-1 block text-xs font-semibold text-muted">{t("statRecipes")}</span>
+                </div>
+                <button
+                  type="button"
+                  className="rounded-2xl bg-background px-3 py-3 text-center transition hover:bg-lime/20"
+                  onClick={() => void openPeople("followers")}
+                >
+                  <span className="block font-display text-3xl font-bold leading-none">
+                    {formatNumber(followers, locale)}
+                  </span>
+                  <span className="mt-1 block text-xs font-semibold text-muted">{t("statFollowers")}</span>
+                </button>
+                <button
+                  type="button"
+                  className="rounded-2xl bg-background px-3 py-3 text-center transition hover:bg-lime/20"
+                  onClick={() => void openPeople("following")}
+                >
+                  <span className="block font-display text-3xl font-bold leading-none">
+                    {formatNumber(followingCount, locale)}
+                  </span>
+                  <span className="mt-1 block text-xs font-semibold text-muted">{t("statFollowing")}</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {mine && nutrition ? (
+            <section className={`${cardClass} mt-4`}>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-lime">{t("sectionNutrition")}</p>
+              <p className="mt-1 text-sm text-muted">{t("nutritionPrivate")}</p>
+              <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-2xl bg-background px-3 py-3">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted">{t("goal")}</dt>
+                  <dd className="mt-1 font-semibold">{t(`goal_${nutrition.objetivo}`)}</dd>
+                </div>
+                <div className="rounded-2xl bg-background px-3 py-3">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted">{t("diet")}</dt>
+                  <dd className="mt-1 font-semibold">{t(`diet_${nutrition.dieta}`)}</dd>
+                </div>
+                <div className="rounded-2xl bg-background px-3 py-3">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted">{t("allergies")}</dt>
+                  <dd className="mt-2 flex flex-wrap gap-2">
+                    {nutrition.alergias.length > 0 ? (
+                      nutrition.alergias.map((item) => (
+                        <span key={item} className="rounded-2xl border border-line px-2.5 py-1 text-sm font-semibold">
+                          {t(`allergy_${item}`)}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-sm text-muted">{t("none")}</span>
+                    )}
+                  </dd>
+                </div>
+                <div className="rounded-2xl bg-background px-3 py-3">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted">{t("preferences")}</dt>
+                  <dd className="mt-2 flex flex-wrap gap-2">
+                    {nutrition.preferencias.length > 0 ? (
+                      nutrition.preferencias.map((item) => (
+                        <span key={item} className="rounded-2xl border border-line px-2.5 py-1 text-sm font-semibold">
+                          {t(`preference_${item}`)}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-sm text-muted">{t("none")}</span>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </section>
+          ) : null}
+
+          {mine && !nutrition ? (
+            <section className={`${cardClass} mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}>
+              <div>
+                <p className="font-semibold">{t("sectionNutrition")}</p>
+                <p className="mt-1 text-sm text-muted">{t("nutritionMissing")}</p>
+              </div>
+              <button type="button" className={buttonPrimary} onClick={openEditor}>
+                {t("completeNutrition")}
               </button>
-              <button type="button" className="min-w-0" onClick={() => void openPeople("following")}>
-                <span className="block font-display text-2xl font-bold leading-none">
-                  {formatNumber(followingCount, locale)}
-                </span>
-                <span className="mt-1 block text-xs font-semibold text-muted">{t("statFollowing")}</span>
+            </section>
+          ) : null}
+
+          <section className="mt-8">
+            <div className="mb-3 flex items-end justify-between gap-3">
+              <h2 className="font-display text-3xl font-bold leading-none">{t("recipesTitle")}</h2>
+              <p className="text-sm text-muted">{t("subtitle")}</p>
+            </div>
+            {visibleRecipes.length === 0 ? (
+              <EmptyState>
+                {t("empty")} {mine ? t("emptyHint") : ""}
+              </EmptyState>
+            ) : (
+              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {visibleRecipes.map((recipe) => {
+                  const voted = indexed.voted.has(recipe.id);
+                  const count = indexed.total.get(recipe.id) ?? 0;
+                  return (
+                    <li key={recipe.id} className="overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+                      <button type="button" className="block w-full text-left" onClick={() => setOpen(recipe)}>
+                        {recipe.imagen_url ? (
+                          <img src={recipe.imagen_url} alt="" className="aspect-[16/10] w-full object-cover" />
+                        ) : (
+                          <span className="grid aspect-[16/10] w-full place-items-center bg-background font-display text-5xl font-bold text-lime">
+                            {recipe.nombre.slice(0, 1).toLocaleUpperCase(locale)}
+                          </span>
+                        )}
+                        <span className="block px-3 pt-3 font-display text-2xl font-bold leading-none">{recipe.nombre}</span>
+                      </button>
+                      <div className="flex items-center justify-between gap-2 px-3 py-3">
+                        <button
+                          type="button"
+                          className={`inline-flex h-10 items-center gap-1.5 rounded-2xl px-3 text-sm font-semibold ${
+                            voted ? "bg-lime text-lime-ink" : "border border-line bg-background text-ink"
+                          }`}
+                          aria-pressed={voted}
+                          aria-label={voted ? community("unvote") : community("vote")}
+                          title={canVote ? (voted ? community("unvote") : community("vote")) : community("needUsername")}
+                          disabled={!canVote || votePending === recipe.id}
+                          onClick={() => void vote(recipe)}
+                        >
+                          <ThumbsUp className={`h-4 w-4 ${voted ? "fill-current" : ""}`} aria-hidden />
+                          {formatNumber(count, locale)}
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </>
+      ) : null}
+      {isSelf && editing ? (
+        <Modal
+          title={t("editProfile")}
+          onClose={closeEditor}
+          wide
+          footer={
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button type="button" className={buttonSecondary} onClick={closeEditor} disabled={editPending}>
+                {common("cancel")}
+              </button>
+              <button type="submit" form="profile-edit-form" className={buttonPrimary} disabled={editPending}>
+                {editPending ? auth("pending") : t("saveProfile")}
               </button>
             </div>
-          </header>
-          <h1 className="mt-4 font-display text-3xl font-bold leading-none">@{profileName}</h1>
-          <p className="mt-1 text-sm text-muted">{t("subtitle")}</p>
-          <div className="mt-4">
-            {isSelf ? (
-              <button type="button" className={`${buttonSecondary} w-full sm:w-auto`} onClick={() => setEditing((value) => !value)}>
-                {t("editProfile")}
-              </button>
-            ) : canVote ? (
-              <button
-                type="button"
-                className={`${following ? buttonSecondary : buttonPrimary} w-full sm:w-auto`}
-                disabled={followPending}
-                onClick={() => void follow()}
-              >
-                {followPending ? auth("pending") : following ? t("unfollow") : t("follow")}
-              </button>
-            ) : (
-              <p className={mutedText}>
-                {community("needUsername")}{" "}
-                <Link href="/perfil" className="font-semibold text-ink">
-                  {community("yourProfile")}
-                </Link>
-              </p>
-            )}
-          </div>
-          {isSelf && editing ? (
-            <form onSubmit={(event) => void saveName(event, "update")} className="mt-4 max-w-md">
+          }
+        >
+          <form
+            id="profile-edit-form"
+            onSubmit={(event) => void saveName(event, "update")}
+            className="flex flex-col gap-5 pb-2"
+          >
+            <p className="text-sm text-muted">{t("editHint")}</p>
+            {error ? <p className={errorText}>{error}</p> : null}
+            <section className="flex flex-col gap-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-lime">{t("sectionPublic")}</p>
               <label className="block text-base">
                 <span className="mb-1.5 block text-sm font-semibold">{auth("username")}</span>
                 <input
@@ -423,55 +737,115 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
                 />
                 <span className="mt-1 block text-sm text-muted">{auth("usernameHint")}</span>
               </label>
-              <button type="submit" className={`${buttonPrimary} mt-3`} disabled={editPending}>
-                {editPending ? auth("pending") : t("editUsername")}
-              </button>
-            </form>
-          ) : null}
-          <h2 className="mt-8 font-display text-2xl font-bold">{t("statRecipes")}</h2>
-          {visibleRecipes.length === 0 ? (
-            <div className="mt-3">
-              <EmptyState>{t("empty")}</EmptyState>
-            </div>
-          ) : (
-            <div className="mt-3 grid grid-cols-3 gap-1 sm:grid-cols-4 lg:grid-cols-6">
-              {visibleRecipes.map((recipe) => {
-                const voted = indexed.voted.has(recipe.id);
-                const count = indexed.total.get(recipe.id) ?? 0;
-                return (
-                  <div key={recipe.id} className="relative aspect-square overflow-hidden rounded-2xl bg-surface">
-                    <button type="button" className="absolute inset-0 text-left" onClick={() => setOpen(recipe)}>
-                      {recipe.imagen_url ? (
-                        <img src={recipe.imagen_url} alt="" className="h-full w-full object-cover" />
-                      ) : (
-                        <span className="grid h-full w-full place-items-center bg-background font-display text-4xl font-bold text-lime">
-                          {recipe.nombre.slice(0, 1).toLocaleUpperCase(locale)}
-                        </span>
-                      )}
-                      <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-2 pb-2 pt-8 text-sm font-semibold text-white">
-                        <span className="line-clamp-2">{recipe.nombre}</span>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className={`absolute right-1.5 top-1.5 z-10 inline-flex h-8 items-center gap-1 rounded-xl px-2 text-xs font-semibold ${
-                        voted ? "bg-lime text-lime-ink" : "bg-black/70 text-white"
-                      }`}
-                      aria-pressed={voted}
-                      aria-label={voted ? community("unvote") : community("vote")}
-                      title={canVote ? (voted ? community("unvote") : community("vote")) : community("needUsername")}
-                      disabled={!canVote || votePending === recipe.id}
-                      onClick={() => void vote(recipe)}
-                    >
-                      <ThumbsUp className={`h-3.5 w-3.5 ${voted ? "fill-current" : ""}`} aria-hidden />
-                      {formatNumber(count, locale)}
-                    </button>
+              <label className="block text-base">
+                <span className="mb-1.5 block text-sm font-semibold">{t("displayName")}</span>
+                <input
+                  className={inputClass}
+                  value={editDisplayName}
+                  minLength={2}
+                  maxLength={DISPLAY_NAME_MAX}
+                  required
+                  onChange={(event) => setEditDisplayName(event.target.value)}
+                />
+                <span className="mt-1 block text-sm text-muted">{t("displayNameHint")}</span>
+              </label>
+              <label className="block text-base">
+                <span className="mb-1.5 block text-sm font-semibold">{t("bio")}</span>
+                <textarea
+                  className={textareaClass}
+                  maxLength={BIO_MAX}
+                  value={editBio}
+                  onChange={(event) => setEditBio(event.target.value)}
+                />
+                <span className="mt-1 block text-sm text-muted">{t("bioHint")}</span>
+              </label>
+              <label className="block text-base">
+                <span className="mb-1.5 block text-sm font-semibold">{t("city")}</span>
+                <input
+                  className={inputClass}
+                  value={editCity}
+                  maxLength={CITY_MAX}
+                  onChange={(event) => setEditCity(event.target.value)}
+                />
+              </label>
+              <fieldset>
+                <legend className="mb-2 text-sm font-semibold">{t("interests")}</legend>
+                <div className="flex flex-wrap gap-2">
+                  {COOKING_INTERESTS.map((interest) => (
+                    <FilterChip
+                      key={interest}
+                      active={editInterests.includes(interest)}
+                      label={t(`interest_${interest}`)}
+                      onClick={() => setEditInterests((current) => toggleValue(current, interest))}
+                    />
+                  ))}
+                </div>
+              </fieldset>
+            </section>
+            {mine ? (
+              <section className="flex flex-col gap-4">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-lime">{t("sectionNutrition")}</p>
+                  <p className="mt-1 text-sm text-muted">{t("nutritionPrivate")}</p>
+                </div>
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">{t("goal")}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {NUTRITION_GOALS.map((item) => (
+                      <FilterChip
+                        key={item}
+                        active={editGoal === item}
+                        label={t(`goal_${item}`)}
+                        onClick={() => setEditGoal(item)}
+                      />
+                    ))}
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </>
+                </fieldset>
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">{t("diet")}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {DIET_TYPES.map((item) => (
+                      <FilterChip
+                        key={item}
+                        active={editDiet === item}
+                        label={t(`diet_${item}`)}
+                        onClick={() => setEditDiet(item)}
+                      />
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">{t("allergies")}</legend>
+                  <p className="mb-2 text-sm text-muted">{t("optionalHint")}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {ALLERGIES.map((item) => (
+                      <FilterChip
+                        key={item}
+                        active={editAllergies.includes(item)}
+                        label={t(`allergy_${item}`)}
+                        onClick={() => setEditAllergies((current) => toggleValue(current, item))}
+                      />
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">{t("preferences")}</legend>
+                  <p className="mb-2 text-sm text-muted">{t("optionalHint")}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {FOOD_PREFERENCES.map((item) => (
+                      <FilterChip
+                        key={item}
+                        active={editPreferences.includes(item)}
+                        label={t(`preference_${item}`)}
+                        onClick={() => setEditPreferences((current) => toggleValue(current, item))}
+                      />
+                    ))}
+                  </div>
+                </fieldset>
+              </section>
+            ) : null}
+          </form>
+        </Modal>
       ) : null}
       {open ? (
         <CommunityRecipeModal
@@ -507,9 +881,14 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
                     onClick={() => setPeopleKind(null)}
                   >
                     <span className="grid h-10 w-10 place-items-center rounded-full bg-lime font-display text-xl font-bold text-lime-ink">
-                      {person.username.slice(0, 1).toLocaleUpperCase(locale)}
+                      {(person.display_name || person.username).slice(0, 1).toLocaleUpperCase(locale)}
                     </span>
-                    <span className="font-semibold">@{person.username}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold">{person.display_name || `@${person.username}`}</span>
+                      {person.display_name ? (
+                        <span className="block truncate text-sm text-muted">@{person.username}</span>
+                      ) : null}
+                    </span>
                   </Link>
                 </li>
               ))}

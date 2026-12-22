@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { VideoIngestModal } from "@/components/VideoIngestModal";
-import { buttonPrimary } from "@/components/ui";
+import { buttonPrimary, buttonSecondary } from "@/components/ui";
 import { Link, usePathname } from "@/i18n/navigation";
 import { OPEN_VIDEO_EVENT } from "@/lib/events";
 import { signOutAction } from "@/lib/auth-actions";
@@ -36,14 +36,23 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  signedIn,
+}: {
+  children: React.ReactNode;
+  signedIn: boolean;
+}) {
   const t = useTranslations("nav");
+  const landing = useTranslations("landing");
   const common = useTranslations("common");
   const pathname = usePathname();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
-  const [authed, setAuthed] = useState(false);
+  const [authed, setAuthed] = useState(signedIn);
   const authRoute = pathname === "/login" || pathname === "/registro";
+  const landingRoute = pathname === "/" && !authed;
+  const publicRoute = authRoute || landingRoute;
   const configured = Boolean(getSupabaseEnv());
   const activeIndex = Math.max(
     0,
@@ -69,30 +78,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <header className="sticky top-0 z-40 border-b border-line bg-background/90 backdrop-blur">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-4">
-          <Link href="/" className="font-display text-3xl font-bold leading-none tracking-tight text-ink">
+        <div
+          className={`mx-auto flex w-full max-w-6xl items-center gap-3 px-4 ${
+            landingRoute ? "min-h-16 flex-wrap py-2" : "h-16"
+          }`}
+        >
+          <Link href="/" className="shrink-0 font-display text-3xl font-bold leading-none tracking-tight text-ink">
             {common("appName")}
           </Link>
-          <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label={common("appName")}>
-            {desktopLinks.map((item) => {
-              const Icon = item.icon;
-              const active = isActive(pathname, item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`inline-flex items-center gap-1.5 rounded-2xl px-3 py-2 text-sm font-semibold transition ${
-                    active ? "bg-lime text-lime-ink" : "text-muted hover:bg-surface hover:text-ink"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" aria-hidden />
-                  {t(item.key)}
-                </Link>
-              );
-            })}
-          </nav>
-          <div className="ml-auto flex items-center gap-2">
+          {publicRoute ? null : (
+            <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label={common("appName")}>
+              {desktopLinks.map((item) => {
+                const Icon = item.icon;
+                const active = isActive(pathname, item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`inline-flex items-center gap-1.5 rounded-2xl px-3 py-2 text-sm font-semibold transition ${
+                      active ? "bg-lime text-lime-ink" : "text-muted hover:bg-surface hover:text-ink"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden />
+                    {t(item.key)}
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
+          <div className={`ml-auto flex items-center gap-2 ${landingRoute ? "max-sm:w-full max-sm:justify-between" : ""}`}>
             <LanguageSwitcher />
+            {landingRoute ? (
+              <div className="flex items-center gap-2">
+                <Link href="/login" className={`${buttonSecondary} h-11 shrink-0 whitespace-nowrap px-3`}>
+                  {landing("signIn")}
+                </Link>
+                <Link href="/registro" className={`${buttonPrimary} h-11 shrink-0 whitespace-nowrap px-3`}>
+                  {landing("signUp")}
+                </Link>
+              </div>
+            ) : null}
             {authed ? (
               <button type="button" className={`${buttonPrimary} h-11 px-3`} onClick={() => setOpen(true)}>
                 <Video className="h-4 w-4" aria-hidden />
@@ -115,11 +140,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <main
-        className={`rise mx-auto w-full max-w-6xl flex-1 px-4 py-6 ${authRoute ? "pb-10" : "pb-28 md:pb-10"}`}
+        className={
+          landingRoute
+            ? "w-full flex-1"
+            : `rise mx-auto w-full max-w-6xl flex-1 px-4 py-6 ${publicRoute ? "pb-10" : "pb-28 md:pb-10"}`
+        }
       >
         {children}
       </main>
-      {authRoute ? null : (
+      {publicRoute || !authed ? null : (
         <nav
           className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-background/95 backdrop-blur md:hidden"
           aria-label={common("appName")}

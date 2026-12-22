@@ -36,6 +36,12 @@
     --background: var(--bg);
     --foreground: var(--ink);
   }
+
+  .landing-hero {
+    background:
+      radial-gradient(circle at 12% 18%, rgb(214 255 74 / 0.16), transparent 34%),
+      radial-gradient(circle at 88% 8%, rgb(214 255 74 / 0.1), transparent 28%);
+  }
 }
 
 @theme inline {
@@ -83,6 +89,37 @@ body {
   }
 }
 
+@keyframes landing-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes landing-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes landing-bar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 .rise {
   animation: rise 0.45s ease both;
 }
@@ -90,6 +127,38 @@ body {
 .bar-fill {
   transform-origin: left center;
   animation: bar 0.7s ease both;
+}
+
+.landing-hero {
+  background:
+    radial-gradient(circle at 12% 18%, rgb(198 239 45 / 0.28), transparent 34%),
+    radial-gradient(circle at 88% 8%, rgb(198 239 45 / 0.16), transparent 28%);
+}
+
+.landing-float {
+  animation: landing-float 5.5s ease-in-out infinite;
+}
+
+.landing-pulse {
+  animation: landing-pulse 1.1s ease-in-out infinite;
+}
+
+.landing-bar {
+  transform-origin: left center;
+  animation: landing-bar 0.8s ease both;
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.55s ease,
+    transform 0.55s ease;
+}
+
+.reveal-in {
+  opacity: 1;
+  transform: none;
 }
 
 .nav-pill {
@@ -105,8 +174,18 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .rise,
-  .bar-fill {
+  .bar-fill,
+  .landing-float,
+  .landing-pulse,
+  .landing-bar {
     animation: none;
+  }
+
+  .reveal,
+  .reveal-in {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
 
   .nav-pill {

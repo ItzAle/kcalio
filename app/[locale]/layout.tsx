@@ -6,6 +6,7 @@ import { getMessages, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { routing } from "@/i18n/routing";
+import { getOptionalUser } from "@/lib/auth";
 
 import "../globals.css";
 
@@ -52,10 +53,15 @@ export default async function LocaleLayout({
       <body className="flex min-h-full flex-col bg-background font-sans text-foreground">
         <NextIntlClientProvider locale={locale} messages={messages}>
           <Suspense>
-            <AppShell>{children}</AppShell>
+            <ShellWithSession>{children}</ShellWithSession>
           </Suspense>
         </NextIntlClientProvider>
       </body>
     </html>
   );
+}
+
+async function ShellWithSession({ children }: { children: React.ReactNode }) {
+  const user = await getOptionalUser();
+  return <AppShell signedIn={Boolean(user)}>{children}</AppShell>;
 }

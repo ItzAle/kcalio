@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { foodAllowed, keepAllowedNames, loadCookContext } from "@/lib/cook-context";
 import { generateStructuredJson, IngestFailure } from "@/lib/gemini-ingest";
 import {
   createPrompt,
@@ -29,12 +30,15 @@ export async function POST(request: Request) {
     return Response.json({ error: "config" }, { status: 500 });
   }
 
+  let supabase: Awaited<ReturnType<typeof createClient>>;
+  let userId = "";
   try {
-    const supabase = await createClient();
+    supabase = await createClient();
     const { data } = await supabase.auth.getUser();
     if (!data.user) {
       return Response.json({ error: "unauthorized" }, { status: 401 });
     }
+    userId = data.user.id;
   } catch {
     return Response.json({ error: "config" }, { status: 500 });
   }
@@ -54,16 +58,19 @@ export async function POST(request: Request) {
     return Response.json({ error: "invalid" }, { status: 400 });
   }
 
+  const cook = await loadCookContext(supabase, userId);
+  recipeRequest.context = recipeRequest.context.filter((item) => foodAllowed(item.nombre, cook));
+
   const ai = new GoogleGenAI({ apiKey });
   try {
     if (recipeRequest.mode === "suggest") {
       const text = await generateStructuredJson(
         ai,
         model,
-        [{ text: suggestPrompt(recipeRequest) }],
+        [{ text: suggestPrompt(recipeRequest, cook) }],
         suggestResponseSchema,
       );
-      const ingredients = parseSuggestedIngredients(JSON.parse(text));
+      const ingredients = keepAllowedNames(parseSuggestedIngredients(JSON.parse(text)), cook);
       if (ingredients.length === 0) {
         return Response.json({ error: "empty" }, { status: 502 });
       }
@@ -73,14 +80,22 @@ export async function POST(request: Request) {
     const text = await generateStructuredJson(
       ai,
       model,
-      [{ text: createPrompt(recipeRequest) }],
+      [{ text: createPrompt(recipeRequest, cook) }],
       createResponseSchema,
     );
     const recipe = parseCreatedRecipe(JSON.parse(text), recipeRequest.tipo_comida);
     if (!recipe) {
       return Response.json({ error: "empty" }, { status: 502 });
     }
-    return Response.json({ recipe });
+    const ingredientes = keepAllowedNames(
+      recipe.ingredientes,
+      cook,
+      recipeRequest.selected.map((item) => item.nombre),
+    );
+    if (ingredientes.length === 0) {
+      return Response.json({ error: "empty" }, { status: 502 });
+    }
+    return Response.json({ recipe: { ...recipe, ingredientes } });
   } catch (error) {
     return failureResponse(error);
   }
