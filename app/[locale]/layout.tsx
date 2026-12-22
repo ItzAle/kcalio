@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Manrope } from "next/font/google";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
@@ -5,6 +6,7 @@ import { getMessages, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { routing } from "@/i18n/routing";
+
 import "../globals.css";
 
 const manrope = Manrope({
@@ -49,7 +51,9 @@ export default async function LocaleLayout({
     >
       <body className="flex min-h-full flex-col bg-background font-sans text-foreground">
         <NextIntlClientProvider locale={locale} messages={messages}>
-          <AppShell>{children}</AppShell>
+          <Suspense>
+            <AppShell>{children}</AppShell>
+          </Suspense>
         </NextIntlClientProvider>
       </body>
     </html>

@@ -3,15 +3,25 @@ import { PageFallback } from "@/components/PageFallback";
 import { PerfilView } from "@/components/PerfilView";
 import { Protected } from "@/components/Protected";
 
-export default async function PerfilPage({
+async function PerfilContent({
   params,
-}: PageProps<"/[locale]/comunidad/u/[username]">) {
+}: {
+  params: Promise<{ username: string }>;
+}) {
   const { username } = await params;
   return (
+    <Protected>
+      <PerfilView username={username} />
+    </Protected>
+  );
+}
+
+export default function PerfilPage({
+  params,
+}: PageProps<"/[locale]/comunidad/u/[username]">) {
+  return (
     <Suspense fallback={<PageFallback />}>
-      <Protected>
-        <PerfilView username={username} />
-      </Protected>
+      <PerfilContent params={params} />
     </Suspense>
   );
 }
