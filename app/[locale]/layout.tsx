@@ -7,7 +7,7 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { routing } from "@/i18n/routing";
 import { getOptionalUser } from "@/lib/auth";
-import { requestChristmasSeason } from "@/lib/dates";
+import { requestChristmasSeason } from "@/lib/request-dates";
 
 import "../globals.css";
 

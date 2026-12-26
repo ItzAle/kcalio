@@ -978,3 +978,39 @@ alter table public.recetas_globales
       'horno', 'sarten', 'air_fryer', 'olla', 'microondas', 'plancha', 'vapor', 'sin_coccion'
     ]::text[]
   );
+
+-- Calendario semanal: un plan por día. Vuelve a ejecutar este bloque si la base ya existía.
+
+create table if not exists public.planes_semana (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  fecha date not null,
+  plan_id uuid not null references public.planes_diarios (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (user_id, fecha)
+);
+
+create index if not exists planes_semana_user_id_idx on public.planes_semana (user_id);
+create index if not exists planes_semana_user_fecha_idx on public.planes_semana (user_id, fecha);
+create index if not exists planes_semana_plan_id_idx on public.planes_semana (plan_id);
+
+alter table public.planes_semana enable row level security;
+
+drop policy if exists planes_semana_all_own on public.planes_semana;
+create policy planes_semana_all_own
+on public.planes_semana
+for all
+to authenticated
+using (auth.uid() = user_id)
+with check (
+  auth.uid() = user_id
+  and exists (
+    select 1
+    from public.planes_diarios p
+    where p.id = plan_id
+      and p.user_id = auth.uid()
+  )
+);
+
+revoke all on table public.planes_semana from anon;
+grant select, insert, update, delete on table public.planes_semana to authenticated;

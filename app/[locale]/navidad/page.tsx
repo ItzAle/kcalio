@@ -4,7 +4,7 @@ import { locale as rootLocale } from "next/root-params";
 import { PageFallback } from "@/components/PageFallback";
 import { Protected } from "@/components/Protected";
 import { NavidadView } from "@/components/NavidadView";
-import { requestChristmasSeason } from "@/lib/dates";
+import { requestChristmasSeason } from "@/lib/request-dates";
 
 export default function NavidadPage() {
   return (

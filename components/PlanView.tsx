@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { GeneratePulse } from "@/components/GeneratePulse";
+import { encodePlanDrag, PlanWeekCalendar } from "@/components/PlanWeekCalendar";
 import {
   EmptyState,
   Field,
@@ -62,7 +63,8 @@ function schemaMessage(message: string) {
     lower.includes("merienda") ||
     lower.includes("column") ||
     lower.includes("schema") ||
-    lower.includes("tipo_comida")
+    lower.includes("tipo_comida") ||
+    lower.includes("planes_semana")
   );
 }
 
@@ -118,6 +120,7 @@ export function PlanView({ fecha }: { fecha: string }) {
   const [savedMeals, setSavedMeals] = useState<ComidasSeleccionadas>({});
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [weekError, setWeekError] = useState("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -281,7 +284,7 @@ export function PlanView({ fecha }: { fecha: string }) {
     const payload = {
       user_id: data.user.id,
       nombre: name,
-      fecha,
+      fecha: editor?.kind === "edit" ? editor.plan.fecha : null,
       objetivo_kcal: activeMeals.reduce((sum, meal) => sum + (distribution[meal] ?? 0), 0),
       distribucion_kcal: distribution,
       comidas_seleccionadas: comidas,
@@ -353,16 +356,36 @@ export function PlanView({ fecha }: { fecha: string }) {
           }
         />
         <Status>{status}</Status>
-        {error ? <p className={`mb-4 ${errorText}`}>{error}</p> : null}
+        {error || weekError ? <p className={`mb-4 ${errorText}`}>{error || weekError}</p> : null}
+        <PlanWeekCalendar
+          today={fecha}
+          plans={plans}
+          onOpenPlan={openPlan}
+          onError={setWeekError}
+          onStatus={setStatus}
+        />
         {loadingPlans ? <p className={mutedText}>{common("loading")}</p> : null}
         {!loadingPlans && plans.length === 0 ? <EmptyState>{t("emptyPlans")}</EmptyState> : null}
+        {!loadingPlans && plans.length > 0 ? (
+          <p className={`mb-3 ${mutedText}`}>{t("savedPlansHint")}</p>
+        ) : null}
         <div className="grid gap-3">
           {plans.map((plan) => {
             const meals = mealsFromDistribution(plan.distribucion_kcal);
             return (
-              <article key={plan.id} className={cardClass}>
+              <article
+                key={plan.id}
+                className={`${cardClass} cursor-grab active:cursor-grabbing`}
+                draggable
+                onDragStart={(event) => {
+                  const payload = encodePlanDrag(plan.id, null);
+                  event.dataTransfer.setData("application/x-kcalio-plan", payload);
+                  event.dataTransfer.setData("text/plain", payload);
+                  event.dataTransfer.effectAllowed = "copyMove";
+                }}
+              >
                 <p className={eyebrowClass}>
-                  {plan.fecha ?? plan.created_at.slice(0, 10)} · {t("mealsLine", { count: meals.length })}
+                  {plan.created_at.slice(0, 10)} · {t("mealsLine", { count: meals.length })}
                 </p>
                 <h2 className="mt-2 break-words font-display text-3xl font-bold leading-tight">{plan.nombre}</h2>
                 <p className={`mt-2 ${mutedText}`}>{t("kcalLine", { kcal: formatNumber(plan.objetivo_kcal, locale) })}</p>
@@ -378,10 +401,20 @@ export function PlanView({ fecha }: { fecha: string }) {
                   })}
                 </ul>
                 <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                  <button type="button" className={`${buttonPrimary} w-full sm:w-auto`} onClick={() => openPlan(plan)}>
+                  <button
+                    type="button"
+                    draggable={false}
+                    className={`${buttonPrimary} w-full sm:w-auto`}
+                    onClick={() => openPlan(plan)}
+                  >
                     {t("openPlan")}
                   </button>
-                  <button type="button" className={`${buttonDanger} w-full sm:w-auto`} onClick={() => void removePlan(plan)}>
+                  <button
+                    type="button"
+                    draggable={false}
+                    className={`${buttonDanger} w-full sm:w-auto`}
+                    onClick={() => void removePlan(plan)}
+                  >
                     {t("deletePlan")}
                   </button>
                 </div>
@@ -405,6 +438,7 @@ export function PlanView({ fecha }: { fecha: string }) {
           setEditor(null);
           setStatus("");
           setError("");
+          setWeekError("");
         }}
       >
         {t("backToList")}

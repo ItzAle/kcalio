@@ -3,7 +3,7 @@ import { ConfigMissing } from "@/components/ConfigMissing";
 import { PageFallback } from "@/components/PageFallback";
 import { PlanView } from "@/components/PlanView";
 import { requireUser } from "@/lib/auth";
-import { requestToday } from "@/lib/dates";
+import { requestToday } from "@/lib/request-dates";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
 export default function PlanPage() {

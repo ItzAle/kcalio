@@ -6,7 +6,7 @@ import { DashboardView } from "@/components/DashboardView";
 import { LandingView } from "@/components/LandingView";
 import { PageFallback } from "@/components/PageFallback";
 import { getOptionalUser } from "@/lib/auth";
-import { requestChristmasSeason, requestToday } from "@/lib/dates";
+import { requestChristmasSeason, requestToday } from "@/lib/request-dates";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
 export async function generateMetadata(): Promise<Metadata> {

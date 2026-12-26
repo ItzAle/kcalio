@@ -15,6 +15,7 @@ import {
   type NavidadIngrediente,
   type NavidadPlato,
   type PlanDiario,
+  type PlanSemana,
   type Producto,
   type Receta,
   type ScaledIngredient,
@@ -403,6 +404,33 @@ export function parsePlanes(value: unknown): PlanDiario[] {
   return value.flatMap((item) => {
     const plan = parsePlan(item);
     return plan ? [plan] : [];
+  });
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function parsePlanSemana(value: unknown): PlanSemana | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const id = asString(record.id);
+  const userId = asString(record.user_id);
+  const fecha = asString(record.fecha).slice(0, 10);
+  const planId = asString(record.plan_id);
+  if (!id || !userId || !planId || !ISO_DATE.test(fecha)) return null;
+  return {
+    id,
+    user_id: userId,
+    fecha,
+    plan_id: planId,
+    created_at: asString(record.created_at),
+  };
+}
+
+export function parsePlanesSemana(value: unknown): PlanSemana[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const assignment = parsePlanSemana(item);
+    return assignment ? [assignment] : [];
   });
 }
 
