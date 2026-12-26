@@ -17,8 +17,17 @@ export const CATEGORIES = [
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
-export const MEAL_TYPES = ["desayuno", "almuerzo", "comida", "cena"] as const;
+export const MEAL_TYPES = ["desayuno", "almuerzo", "comida", "merienda", "cena"] as const;
 export type MealType = (typeof MEAL_TYPES)[number];
+
+export const MEAL_COUNTS = [3, 4, 5] as const;
+export type MealCount = (typeof MEAL_COUNTS)[number];
+
+export const MEAL_PRESETS: Record<MealCount, readonly MealType[]> = {
+  3: ["desayuno", "comida", "cena"],
+  4: ["desayuno", "almuerzo", "comida", "cena"],
+  5: ["desayuno", "almuerzo", "comida", "merienda", "cena"],
+};
 
 export const DISH_TYPES = ["canape", "plato", "postre", "bebida", "otro"] as const;
 export type DishType = (typeof DISH_TYPES)[number];
@@ -56,12 +65,15 @@ export const DISPLAY_NAME_MAX = 40;
 export const BIO_MAX = 160;
 export const CITY_MAX = 60;
 
-export const DEFAULT_DISTRIBUTION: Record<MealType, number> = {
-  desayuno: 490,
-  almuerzo: 370,
-  comida: 700,
-  cena: 740,
+export const DEFAULT_DISTRIBUTIONS: Record<MealCount, Partial<Record<MealType, number>>> = {
+  3: { desayuno: 700, comida: 850, cena: 750 },
+  4: { desayuno: 490, almuerzo: 370, comida: 700, cena: 740 },
+  5: { desayuno: 450, almuerzo: 250, comida: 700, merienda: 250, cena: 650 },
 };
+
+export const DEFAULT_DISTRIBUTION = DEFAULT_DISTRIBUTIONS[4];
+
+export const PLAN_NAME_MAX = 80;
 
 export type Macros = {
   kcal: number;
@@ -164,6 +176,9 @@ export type ComidaGuardada = {
   proteinas: number;
   hidratos: number;
   grasas: number;
+  receta_id: string | null;
+  tiempo_min: number | null;
+  ingredientes: ScaledIngredient[];
 };
 
 export type ComidasSeleccionadas = Partial<Record<MealType, ComidaGuardada>>;
@@ -171,16 +186,17 @@ export type ComidasSeleccionadas = Partial<Record<MealType, ComidaGuardada>>;
 export type PlanDiario = {
   id: string;
   user_id: string;
-  fecha: string;
+  nombre: string;
+  fecha: string | null;
   objetivo_kcal: number;
-  distribucion_kcal: Record<MealType, number>;
+  distribucion_kcal: Partial<Record<MealType, number>>;
   comidas_seleccionadas: ComidasSeleccionadas;
   created_at: string;
 };
 
 export type MenuOption = {
   id: string;
-  source: "receta" | "producto";
+  source: "receta";
   nombre: string;
   tipo_comida: MealType;
   tiempo_min: number | null;
@@ -189,9 +205,10 @@ export type MenuOption = {
 };
 
 export type MenuResponse = {
-  distribucion: Record<MealType, number>;
+  distribucion: Partial<Record<MealType, number>>;
   total: number;
-  comidas: Record<MealType, MenuOption[]>;
+  tomas: MealType[];
+  comidas: Partial<Record<MealType, MenuOption[]>>;
 };
 
 export function isLocale(value: string): value is Locale {
@@ -204,6 +221,39 @@ export function isCategory(value: string): value is Category {
 
 export function isMealType(value: string): value is MealType {
   return MEAL_TYPES.some((meal) => meal === value);
+}
+
+export function isMealCount(value: number): value is MealCount {
+  return MEAL_COUNTS.some((count) => count === value);
+}
+
+export function mealsForCount(count: MealCount): MealType[] {
+  return [...MEAL_PRESETS[count]];
+}
+
+export function mealCountFromMeals(meals: readonly MealType[]): MealCount {
+  if (meals.length === 3 || meals.length === 5) return meals.length;
+  return 4;
+}
+
+export function mealsFromDistribution(distribution: Partial<Record<MealType, number>>): MealType[] {
+  return MEAL_TYPES.filter((meal) => (distribution[meal] ?? 0) > 0);
+}
+
+export function mealCountFromDistribution(
+  distribution: Partial<Record<MealType, number>>,
+): MealCount {
+  return mealCountFromMeals(mealsFromDistribution(distribution));
+}
+
+export function distributionForCount(count: MealCount): Partial<Record<MealType, number>> {
+  return { ...DEFAULT_DISTRIBUTIONS[count] };
+}
+
+export function matchesMealPreset(meals: readonly MealType[]): boolean {
+  const count = mealCountFromMeals(meals);
+  const preset = MEAL_PRESETS[count];
+  return meals.length === preset.length && preset.every((meal, index) => meal === meals[index]);
 }
 
 export function isDishType(value: string): value is DishType {

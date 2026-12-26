@@ -63,10 +63,34 @@
   --shadow-card: var(--shadow);
 }
 
+html {
+  max-width: 100%;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: pan-x pan-y;
+}
+
 body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans), sans-serif;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+  overflow-wrap: break-word;
+  touch-action: pan-x pan-y;
+}
+
+img,
+video {
+  max-width: 100%;
+}
+
+input,
+select,
+textarea {
+  font-size: 16px;
 }
 
 @keyframes rise {
@@ -172,12 +196,17 @@ body {
   transition: left 0.28s ease;
 }
 
+.generate-pulse {
+  animation: rise 0.45s ease both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rise,
   .bar-fill,
   .landing-float,
   .landing-pulse,
-  .landing-bar {
+  .landing-bar,
+  .generate-pulse {
     animation: none;
   }
 

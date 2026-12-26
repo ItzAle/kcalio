@@ -59,7 +59,7 @@ export function CommunityRecipeCard({
           <span className={`${eyebrowClass} block truncate`}>
             {meals(recipe.tipo_comida)} · {recipe.tiempo_min} {common("minutes")}
           </span>
-          <span className="mt-1 block truncate font-display text-2xl font-bold leading-none">{recipe.nombre}</span>
+          <span className="mt-1 line-clamp-2 break-words font-display text-2xl font-bold leading-tight">{recipe.nombre}</span>
           <span className="mt-1 block text-sm font-semibold text-kcal">
             {formatNumber(Math.round(totals.kcal), locale, 0)} {common("kcal")}
           </span>

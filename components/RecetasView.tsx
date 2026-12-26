@@ -499,15 +499,15 @@ export function RecetasView() {
         title={t("title")}
         subtitle={t("subtitle")}
         action={
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={buttonPrimary} onClick={() => setAiOpen(true)}>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <button type="button" className={`${buttonPrimary} w-full sm:w-auto`} onClick={() => setAiOpen(true)}>
               <Sparkles className="h-5 w-5" aria-hidden />
               {t("aiButton")}
             </button>
-            <button type="button" className={buttonSecondary} onClick={openVideoModal}>
+            <button type="button" className={`${buttonSecondary} w-full sm:w-auto`} onClick={openVideoModal}>
               {t("fromVideo")}
             </button>
-            <button type="button" className={buttonSecondary} onClick={openCreate}>
+            <button type="button" className={`${buttonSecondary} w-full sm:w-auto`} onClick={openCreate}>
               {t("addRecipe")}
             </button>
           </div>

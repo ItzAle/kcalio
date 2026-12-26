@@ -75,12 +75,29 @@ export function AppShell({
     return () => window.removeEventListener(OPEN_VIDEO_EVENT, openModal);
   }, []);
 
+  useEffect(() => {
+    const preventGesture = (event: Event) => {
+      event.preventDefault();
+    };
+    const preventPinch = (event: TouchEvent) => {
+      if (event.touches.length > 1) event.preventDefault();
+    };
+    document.addEventListener("gesturestart", preventGesture);
+    document.addEventListener("gesturechange", preventGesture);
+    document.addEventListener("touchmove", preventPinch, { passive: false });
+    return () => {
+      document.removeEventListener("gesturestart", preventGesture);
+      document.removeEventListener("gesturechange", preventGesture);
+      document.removeEventListener("touchmove", preventPinch);
+    };
+  }, []);
+
   return (
-    <div className="flex min-h-full flex-1 flex-col">
-      <header className="sticky top-0 z-40 border-b border-line bg-background/90 backdrop-blur">
+    <div className="flex min-h-full min-w-0 flex-1 flex-col">
+      <header className="sticky top-0 z-40 border-b border-line bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div
-          className={`mx-auto flex w-full max-w-6xl items-center gap-3 px-4 ${
-            landingRoute ? "min-h-16 flex-wrap py-2" : "h-16"
+          className={`mx-auto flex w-full min-w-0 max-w-6xl items-center gap-2 px-3 sm:gap-3 sm:px-4 ${
+            landingRoute ? "min-h-16 flex-wrap py-2" : "min-h-16 py-2"
           }`}
         >
           <Link href="/" className="shrink-0 font-display text-3xl font-bold leading-none tracking-tight text-ink">
@@ -106,20 +123,34 @@ export function AppShell({
               })}
             </nav>
           )}
-          <div className={`ml-auto flex items-center gap-2 ${landingRoute ? "max-sm:w-full max-sm:justify-between" : ""}`}>
+          <div
+            className={`ml-auto flex min-w-0 items-center gap-2 ${
+              landingRoute ? "max-sm:w-full max-sm:flex-wrap max-sm:justify-between" : ""
+            }`}
+          >
             <LanguageSwitcher />
             {landingRoute ? (
-              <div className="flex items-center gap-2">
-                <Link href="/login" className={`${buttonSecondary} h-11 shrink-0 whitespace-nowrap px-3`}>
+              <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+                <Link
+                  href="/login"
+                  className={`${buttonSecondary} min-h-11 shrink-0 px-3 text-sm sm:text-base`}
+                >
                   {landing("signIn")}
                 </Link>
-                <Link href="/registro" className={`${buttonPrimary} h-11 shrink-0 whitespace-nowrap px-3`}>
+                <Link
+                  href="/registro"
+                  className={`${buttonPrimary} min-h-11 shrink-0 px-3 text-sm sm:text-base`}
+                >
                   {landing("signUp")}
                 </Link>
               </div>
             ) : null}
             {authed ? (
-              <button type="button" className={`${buttonPrimary} h-11 px-3`} onClick={() => setOpen(true)}>
+              <button
+                type="button"
+                className={`${buttonPrimary} min-h-11 px-3`}
+                onClick={() => setOpen(true)}
+              >
                 <Video className="h-4 w-4" aria-hidden />
                 <span className="max-sm:sr-only">{t("analyze")}</span>
               </button>
@@ -143,7 +174,7 @@ export function AppShell({
         className={
           landingRoute
             ? "w-full flex-1"
-            : `rise mx-auto w-full max-w-6xl flex-1 px-4 py-6 ${publicRoute ? "pb-10" : "pb-28 md:pb-10"}`
+            : `rise mx-auto w-full min-w-0 max-w-6xl flex-1 px-3 py-6 sm:px-4 ${publicRoute ? "pb-10" : "pb-28 md:pb-10"}`
         }
       >
         {children}
@@ -160,15 +191,15 @@ export function AppShell({
               const Icon = item.icon;
               const active = isActive(pathname, item.href);
               return (
-                <li key={item.href}>
+                <li key={item.href} className="min-w-0">
                   <Link
                     href={item.href}
-                    className={`relative z-10 flex flex-col items-center gap-1 px-1 py-2.5 text-[11px] font-semibold ${
+                    className={`relative z-10 flex min-w-0 flex-col items-center gap-1 px-0.5 py-2.5 text-center text-[10px] font-semibold leading-tight sm:text-[11px] ${
                       active ? "text-lime-ink" : "text-muted"
                     }`}
                   >
-                    <Icon className="h-5 w-5" aria-hidden />
-                    {t(item.key)}
+                    <Icon className="h-5 w-5 shrink-0" aria-hidden />
+                    <span className="max-w-full break-words">{t(item.key)}</span>
                   </Link>
                 </li>
               );

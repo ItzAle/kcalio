@@ -452,7 +452,7 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
   if (!loading && missing) {
     return (
       <div className={`${cardClass} mx-auto max-w-lg text-center`}>
-        <p className="font-display text-4xl font-bold">@{requested || username}</p>
+        <p className="break-words font-display text-3xl font-bold sm:text-4xl">@{requested || username}</p>
         <p className="mt-2 text-base text-muted">{t("subtitle")}</p>
         <div className="mt-6">
           <EmptyState>{t("notFound")}</EmptyState>
@@ -468,7 +468,7 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
           <span className="grid h-24 w-24 place-items-center rounded-full bg-lime font-display text-5xl font-bold text-lime-ink">
             ?
           </span>
-          <h1 className="mt-4 font-display text-4xl font-bold">{t("setupTitle")}</h1>
+          <h1 className="mt-4 break-words font-display text-3xl font-bold sm:text-4xl">{t("setupTitle")}</h1>
           <p className="mt-2 text-base text-muted">{t("setupHint")}</p>
         </div>
         {error ? <p className={`mb-4 ${errorText}`}>{error}</p> : null}
@@ -511,7 +511,7 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
                     {letter}
                   </span>
                   <div className="min-w-0 pb-1">
-                    <h1 className="font-display text-4xl font-bold leading-none">
+                    <h1 className="break-words font-display text-3xl font-bold leading-tight sm:text-4xl sm:leading-none">
                       {displayName || `@${profileName}`}
                     </h1>
                     {displayName ? <p className="mt-1 text-sm font-semibold text-muted">@{profileName}</p> : null}
@@ -562,31 +562,31 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
               ) : null}
 
               <div className="mt-5 grid grid-cols-3 gap-2">
-                <div className="rounded-2xl bg-background px-3 py-3 text-center">
+                <div className="min-w-0 rounded-2xl bg-background px-2 py-3 text-center sm:px-3">
                   <span className="block font-display text-3xl font-bold leading-none">
                     {formatNumber(visibleRecipes.length, locale)}
                   </span>
-                  <span className="mt-1 block text-xs font-semibold text-muted">{t("statRecipes")}</span>
+                  <span className="mt-1 block break-words text-xs font-semibold leading-tight text-muted">{t("statRecipes")}</span>
                 </div>
                 <button
                   type="button"
-                  className="rounded-2xl bg-background px-3 py-3 text-center transition hover:bg-lime/20"
+                  className="min-w-0 rounded-2xl bg-background px-2 py-3 text-center transition hover:bg-lime/20 sm:px-3"
                   onClick={() => void openPeople("followers")}
                 >
                   <span className="block font-display text-3xl font-bold leading-none">
                     {formatNumber(followers, locale)}
                   </span>
-                  <span className="mt-1 block text-xs font-semibold text-muted">{t("statFollowers")}</span>
+                  <span className="mt-1 block break-words text-xs font-semibold leading-tight text-muted">{t("statFollowers")}</span>
                 </button>
                 <button
                   type="button"
-                  className="rounded-2xl bg-background px-3 py-3 text-center transition hover:bg-lime/20"
+                  className="min-w-0 rounded-2xl bg-background px-2 py-3 text-center transition hover:bg-lime/20 sm:px-3"
                   onClick={() => void openPeople("following")}
                 >
                   <span className="block font-display text-3xl font-bold leading-none">
                     {formatNumber(followingCount, locale)}
                   </span>
-                  <span className="mt-1 block text-xs font-semibold text-muted">{t("statFollowing")}</span>
+                  <span className="mt-1 block break-words text-xs font-semibold leading-tight text-muted">{t("statFollowing")}</span>
                 </button>
               </div>
             </div>
@@ -650,8 +650,8 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
           ) : null}
 
           <section className="mt-8">
-            <div className="mb-3 flex items-end justify-between gap-3">
-              <h2 className="font-display text-3xl font-bold leading-none">{t("recipesTitle")}</h2>
+            <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
+              <h2 className="break-words font-display text-3xl font-bold leading-tight">{t("recipesTitle")}</h2>
               <p className="text-sm text-muted">{t("subtitle")}</p>
             </div>
             {visibleRecipes.length === 0 ? (
@@ -673,7 +673,7 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
                             {recipe.nombre.slice(0, 1).toLocaleUpperCase(locale)}
                           </span>
                         )}
-                        <span className="block px-3 pt-3 font-display text-2xl font-bold leading-none">{recipe.nombre}</span>
+                        <span className="block break-words px-3 pt-3 font-display text-2xl font-bold leading-tight">{recipe.nombre}</span>
                       </button>
                       <div className="flex items-center justify-between gap-2 px-3 py-3">
                         <button

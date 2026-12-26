@@ -8,16 +8,16 @@ import { formatNumber } from "@/lib/format";
 import { CATEGORIES, MEAL_TYPES, UNITS, type Category, type MealType, type Unit } from "@/lib/types";
 
 export const inputClass =
-  "h-12 w-full rounded-2xl border border-line bg-background px-3 text-base text-ink outline-none transition focus:border-lime focus:ring-2 focus:ring-lime/40";
+  "h-12 w-full min-w-0 rounded-2xl border border-line bg-background px-3 text-base text-ink outline-none transition focus:border-lime focus:ring-2 focus:ring-lime/40";
 
 export const buttonPrimary =
-  "inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-lime px-4 text-base font-semibold text-lime-ink shadow-card transition hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-12 max-w-full items-center justify-center gap-2 rounded-2xl bg-lime px-4 py-2.5 text-center text-base font-semibold leading-tight text-lime-ink shadow-card transition hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
 
 export const buttonSecondary =
-  "inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-line bg-surface px-4 text-base font-semibold text-ink transition hover:border-lime active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-12 max-w-full items-center justify-center gap-2 rounded-2xl border border-line bg-surface px-4 py-2.5 text-center text-base font-semibold leading-tight text-ink transition hover:border-lime active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
 
 export const buttonDanger =
-  "inline-flex h-12 items-center justify-center gap-2 rounded-2xl px-4 text-base font-semibold text-danger transition hover:bg-surface active:scale-[0.98]";
+  "inline-flex min-h-12 max-w-full items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-center text-base font-semibold leading-tight text-danger transition hover:bg-surface active:scale-[0.98]";
 
 export const cardClass = "rounded-2xl border border-line bg-surface p-4 shadow-card";
 
@@ -52,12 +52,14 @@ export function PageHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-4">
-      <div>
-        <h1 className="font-display text-4xl font-bold leading-none tracking-tight text-ink">{title}</h1>
+    <div className="mb-6 flex min-w-0 flex-col gap-4">
+      <div className="min-w-0">
+        <h1 className="break-words font-display text-3xl font-bold leading-tight tracking-tight text-ink sm:text-4xl sm:leading-none">
+          {title}
+        </h1>
         <p className="mt-2 max-w-xl text-base text-muted">{subtitle}</p>
       </div>
-      {action}
+      {action ? <div className="min-w-0 w-full">{action}</div> : null}
     </div>
   );
 }
@@ -84,18 +86,20 @@ export function FilterChip({
   active,
   label,
   onClick,
+  className = "",
 }: {
   active: boolean;
   label: string;
   onClick: () => void;
+  className?: string;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`h-10 shrink-0 rounded-2xl px-4 text-sm font-semibold transition active:scale-[0.98] ${
+      className={`min-h-10 max-w-full shrink-0 rounded-2xl px-3 py-2 text-center text-sm font-semibold leading-tight transition active:scale-[0.98] sm:px-4 ${
         active ? "bg-lime text-lime-ink" : "border border-line bg-surface text-ink"
-      }`}
+      } ${className}`}
     >
       {label}
     </button>
@@ -135,10 +139,12 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`rise flex h-[100dvh] w-full flex-col bg-surface shadow-card sm:h-auto sm:max-h-[92vh] sm:rounded-3xl sm:border sm:border-line ${wide ? "sm:max-w-5xl" : "sm:max-w-lg"}`}
+        className={`rise flex h-[100dvh] w-full min-w-0 flex-col bg-surface pt-[env(safe-area-inset-top)] shadow-card sm:h-auto sm:max-h-[92vh] sm:rounded-3xl sm:border sm:border-line sm:pt-0 ${wide ? "sm:max-w-5xl" : "sm:max-w-lg"}`}
       >
         <div className="flex items-start gap-3 px-4 pt-4">
-          <h2 className="min-w-0 flex-1 font-display text-4xl font-bold leading-none">{title}</h2>
+          <h2 className="min-w-0 flex-1 break-words font-display text-3xl font-bold leading-tight sm:text-4xl sm:leading-none">
+            {title}
+          </h2>
           <button
             type="button"
             className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line bg-background text-ink transition active:scale-[0.98]"
@@ -170,9 +176,9 @@ export function IngredientSheet({ items }: { items: { name: string; grams: numbe
           key={`${item.name}-${index}`}
           className="flex items-center justify-between gap-3 border-t border-line px-3 py-3 first:border-t-0"
         >
-          <span className="font-semibold">{item.name}</span>
+          <span className="min-w-0 break-words font-semibold">{item.name}</span>
           {item.grams != null ? (
-            <span className="font-display text-2xl font-bold leading-none text-kcal">
+            <span className="shrink-0 font-display text-2xl font-bold leading-none text-kcal">
               {formatNumber(item.grams, locale, 0)}
               <span className="ml-1 text-sm font-semibold text-muted">{t("grams")}</span>
             </span>
@@ -216,7 +222,7 @@ export function QuickCard({
       )}
       <span className="min-w-0 flex-1">
         <span className={`${eyebrowClass} block truncate`}>{kicker}</span>
-        <span className="mt-1 block truncate font-display text-2xl font-bold leading-none">{title}</span>
+        <span className="mt-1 line-clamp-2 break-words font-display text-2xl font-bold leading-tight">{title}</span>
         <span className="mt-1 block text-sm font-semibold text-kcal">
           {formatNumber(kcal, locale, 0)} {t("kcal")}
         </span>
@@ -233,7 +239,7 @@ export function StepSheet({ steps }: { steps: string[] }) {
           <span className="font-display text-3xl font-bold leading-none text-lime">
             {String(index + 1).padStart(2, "0")}
           </span>
-          <p className="pt-1 text-base leading-snug">{step}</p>
+          <p className="min-w-0 break-words pt-1 text-base leading-snug">{step}</p>
         </li>
       ))}
     </ol>
@@ -348,9 +354,11 @@ export function MacroLine({
       <p className="mb-2 text-sm font-semibold text-muted">{per100 ? t("per100") : t("portionTotals")}</p>
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {items.map((item) => (
-          <li key={item.label} className="rounded-xl bg-background px-2 py-2 text-center">
-            <p className={`font-display text-2xl font-bold leading-none ${item.tone}`}>{item.value}</p>
-            <p className="mt-1 text-[11px] font-semibold uppercase tracking-wide text-muted">{item.label}</p>
+          <li key={item.label} className="min-w-0 rounded-xl bg-background px-2 py-2 text-center">
+            <p className={`break-words font-display text-2xl font-bold leading-none ${item.tone}`}>{item.value}</p>
+            <p className="mt-1 break-words text-[11px] font-semibold uppercase leading-tight tracking-wide text-muted">
+              {item.label}
+            </p>
           </li>
         ))}
       </ul>

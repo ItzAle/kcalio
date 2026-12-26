@@ -2,16 +2,23 @@ import { GoogleGenAI } from "@google/genai";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { IngestFailure } from "@/lib/gemini-ingest";
+import { mp4FallbackText } from "@/lib/fallback-text";
+import { ingestJsonSchema, ingestPrompt, IngestFailure, isGeminiQuotaError } from "@/lib/gemini-ingest";
 import { parseIngestResult, parseLocale } from "@/lib/ingest";
+import type { Locale } from "@/lib/types";
+import { LinkSourceError } from "@/lib/link-source";
+import { forceOllamaFallback, generateOllamaJson, warnOllamaFallback } from "@/lib/ollama-fallback";
 import { createClient } from "@/lib/supabase/server";
 import { analyzeMp4Path } from "@/lib/video-file";
 
-export const maxDuration = 60;
+export const maxDuration = 180;
 
 const MAX_BYTES = 50 * 1024 * 1024;
 
 function failureResponse(error: unknown) {
+  if (error instanceof LinkSourceError) {
+    return Response.json({ error: error.code }, { status: 400 });
+  }
   if (error instanceof IngestFailure) {
     const status = error.code === "model" || error.code === "busy" || error.code === "gemini" ? 502 : 500;
     return Response.json({ error: error.code }, { status });
@@ -22,10 +29,18 @@ function failureResponse(error: unknown) {
   return Response.json({ error: unavailable ? "model" : "gemini" }, { status: 502 });
 }
 
+async function ingestFromOllama(filePath: string, locale: Locale, reason: "force" | "quota") {
+  warnOllamaFallback("mp4", reason);
+  const page = await mp4FallbackText(filePath, "", "mp4");
+  const text = await generateOllamaJson(`${ingestPrompt(locale, "text")}\n\n${page}`, ingestJsonSchema);
+  return parseIngestResult(JSON.parse(text));
+}
+
 export async function POST(request: Request) {
+  const force = forceOllamaFallback();
   const apiKey = process.env.GEMINI_API_KEY;
   const model = process.env.GEMINI_MODEL;
-  if (!apiKey || !model) {
+  if (!force && (!apiKey || !model)) {
     return Response.json({ error: "config" }, { status: 500 });
   }
 
@@ -62,7 +77,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "too_large" }, { status: 400 });
   }
 
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = !force && apiKey ? new GoogleGenAI({ apiKey }) : null;
   let tempDir: string | undefined;
 
   try {
@@ -70,8 +85,20 @@ export async function POST(request: Request) {
     const filePath = join(tempDir, "video.mp4");
     await writeFile(filePath, Buffer.from(await video.arrayBuffer()));
 
-    const text = await analyzeMp4Path(ai, model, filePath, locale);
-    return Response.json(parseIngestResult(JSON.parse(text)));
+    if (force) {
+      return Response.json(await ingestFromOllama(filePath, locale, "force"));
+    }
+    if (!ai || !model) {
+      return Response.json({ error: "config" }, { status: 500 });
+    }
+
+    try {
+      const text = await analyzeMp4Path(ai, model, filePath, locale);
+      return Response.json(parseIngestResult(JSON.parse(text)));
+    } catch (error) {
+      if (!isGeminiQuotaError(error)) throw error;
+      return Response.json(await ingestFromOllama(filePath, locale, "quota"));
+    }
   } catch (error) {
     return failureResponse(error);
   } finally {

@@ -65,7 +65,7 @@ create table if not exists public.recetas (
   user_id uuid not null references auth.users (id) on delete cascade,
   nombre text not null,
   tipo_comida text not null check (
-    tipo_comida in ('desayuno', 'almuerzo', 'comida', 'cena')
+    tipo_comida in ('desayuno', 'almuerzo', 'comida', 'merienda', 'cena')
   ),
   tiempo_min integer not null default 0 check (tiempo_min >= 0),
   ingredientes jsonb not null default '[]'::jsonb,
@@ -77,18 +77,19 @@ create table if not exists public.recetas (
 create table if not exists public.planes_diarios (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
-  fecha date not null,
+  nombre text not null,
+  fecha date,
   objetivo_kcal numeric(8, 2) not null check (objetivo_kcal > 0),
   distribucion_kcal jsonb not null,
   comidas_seleccionadas jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now(),
-  unique (user_id, fecha)
+  created_at timestamptz not null default now()
 );
 
 create index if not exists productos_user_id_idx on public.productos (user_id);
 create index if not exists lista_compra_user_id_idx on public.lista_compra (user_id);
 create index if not exists recetas_user_id_idx on public.recetas (user_id);
 create index if not exists recetas_user_tipo_idx on public.recetas (user_id, tipo_comida);
+create index if not exists planes_diarios_user_id_idx on public.planes_diarios (user_id);
 
 alter table public.productos enable row level security;
 alter table public.lista_compra enable row level security;
@@ -144,7 +145,7 @@ create table if not exists public.recetas_globales (
   user_id uuid not null references auth.users (id) on delete cascade,
   nombre text not null,
   tipo_comida text not null check (
-    tipo_comida in ('desayuno', 'almuerzo', 'comida', 'cena')
+    tipo_comida in ('desayuno', 'almuerzo', 'comida', 'merienda', 'cena')
   ),
   tiempo_min integer not null default 0 check (tiempo_min >= 0),
   ingredientes jsonb not null default '[]'::jsonb,
@@ -757,3 +758,63 @@ $$;
 
 revoke all on function public.handle_new_user() from public;
 revoke all on function public.handle_new_user() from anon, authenticated;
+
+-- Merienda y planes con nombre. Vuelve a ejecutar este bloque si la base ya existía.
+
+do $$
+declare
+  rec record;
+begin
+  for rec in
+    select n.nspname as schema_name, c.relname as table_name, con.conname as constraint_name
+    from pg_constraint con
+    join pg_class c on c.oid = con.conrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relname in ('recetas', 'recetas_globales')
+      and con.contype = 'c'
+      and pg_get_constraintdef(con.oid) ilike '%tipo_comida%'
+  loop
+    execute format(
+      'alter table %I.%I drop constraint if exists %I',
+      rec.schema_name,
+      rec.table_name,
+      rec.constraint_name
+    );
+  end loop;
+end $$;
+
+alter table public.recetas
+  drop constraint if exists recetas_tipo_comida_check;
+alter table public.recetas
+  add constraint recetas_tipo_comida_check
+  check (tipo_comida in ('desayuno', 'almuerzo', 'comida', 'merienda', 'cena'));
+
+alter table public.recetas_globales
+  drop constraint if exists recetas_globales_tipo_comida_check;
+alter table public.recetas_globales
+  add constraint recetas_globales_tipo_comida_check
+  check (tipo_comida in ('desayuno', 'almuerzo', 'comida', 'merienda', 'cena'));
+
+alter table public.planes_diarios add column if not exists nombre text;
+
+update public.planes_diarios
+set nombre = case
+  when fecha is not null then 'Plan ' || fecha::text
+  else 'Plan'
+end
+where nombre is null or length(btrim(nombre)) = 0;
+
+alter table public.planes_diarios
+  alter column nombre set default 'Plan';
+
+alter table public.planes_diarios
+  alter column nombre set not null;
+
+alter table public.planes_diarios
+  alter column fecha drop not null;
+
+alter table public.planes_diarios
+  drop constraint if exists planes_diarios_user_id_fecha_key;
+
+create index if not exists planes_diarios_user_id_idx on public.planes_diarios (user_id);

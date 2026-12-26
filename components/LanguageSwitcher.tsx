@@ -25,7 +25,7 @@ export function LanguageSwitcher() {
             key={code}
             type="button"
             aria-pressed={active}
-            className={`rounded-xl px-2.5 py-1.5 uppercase transition ${
+            className={`min-h-9 rounded-xl px-2.5 py-1.5 uppercase transition ${
               active ? "bg-lime text-lime-ink" : "text-muted hover:text-ink"
             }`}
             onClick={() => router.replace(pathname, { locale: code })}

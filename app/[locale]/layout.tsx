@@ -22,6 +22,10 @@ const barlow = Barlow_Condensed({
 });
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: "cover",
 };
 
@@ -50,7 +54,7 @@ export default async function LocaleLayout({
       lang={locale}
       className={`${manrope.variable} ${barlow.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col bg-background font-sans text-foreground">
+      <body className="flex min-h-full min-w-0 flex-col overflow-x-clip bg-background font-sans text-foreground">
         <NextIntlClientProvider locale={locale} messages={messages}>
           <Suspense>
             <ShellWithSession>{children}</ShellWithSession>

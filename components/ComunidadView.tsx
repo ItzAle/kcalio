@@ -301,11 +301,17 @@ export function ComunidadView() {
         </p>
       ) : null}
       <div className="mb-4 grid grid-cols-2 gap-2">
-        <FilterChip active={panel === "recipes"} label={t("tabRecipes")} onClick={() => setPanel("recipes")} />
+        <FilterChip
+          active={panel === "recipes"}
+          label={t("tabRecipes")}
+          onClick={() => setPanel("recipes")}
+          className="w-full"
+        />
         <FilterChip
           active={panel === "ingredients"}
           label={t("tabIngredients")}
           onClick={() => setPanel("ingredients")}
+          className="w-full"
         />
       </div>
       <input
@@ -380,9 +386,9 @@ export function ComunidadView() {
                         ingredient.nombre.charAt(0).toLocaleUpperCase(locale) + ingredient.nombre.slice(1);
                       return (
                         <li key={ingredient.key}>
-                          <span className="inline-flex max-w-full items-center gap-2 rounded-2xl border border-line bg-surface py-1.5 pl-3 pr-1.5 shadow-card">
-                            <span className="font-semibold">{nombre}</span>
-                            <span className="shrink-0 rounded-xl bg-background px-2 py-1 text-sm font-bold leading-none text-kcal">
+                          <span className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface py-1.5 pl-3 pr-1.5 shadow-card">
+                            <span className="min-w-0 break-words font-semibold">{nombre}</span>
+                            <span className="shrink-0 rounded-xl bg-background px-2 py-1 text-sm font-bold leading-tight text-kcal">
                               {kcal}
                               <span className="ml-1 font-semibold text-muted">{common("kcalPer100")}</span>
                             </span>

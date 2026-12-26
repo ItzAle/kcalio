@@ -1,13 +1,19 @@
 import { GoogleGenAI } from "@google/genai";
-import { generateIngestJson, ingestPrompt, IngestFailure } from "@/lib/gemini-ingest";
+import {
+  generateIngestJson,
+  ingestJsonSchema,
+  ingestPrompt,
+  IngestFailure,
+} from "@/lib/gemini-ingest";
 import { parseIngestResult, parseLocale, type IngestResult } from "@/lib/ingest";
 import { ingestPublicLink } from "@/lib/link-ingest";
 import { LinkSourceError, publicHttpUrl } from "@/lib/link-source";
+import { forceOllamaFallback, generateOllamaJson } from "@/lib/ollama-fallback";
 import { asRecord, asString } from "@/lib/parse";
 import { createClient } from "@/lib/supabase/server";
 import { analyzeMp4Path } from "@/lib/video-file";
 
-export const maxDuration = 120;
+export const maxDuration = 180;
 
 function failureResponse(error: unknown) {
   if (error instanceof LinkSourceError) {
@@ -26,9 +32,10 @@ function hasFood(result: IngestResult) {
 }
 
 export async function POST(request: Request) {
+  const force = forceOllamaFallback();
   const apiKey = process.env.GEMINI_API_KEY;
   const model = process.env.GEMINI_MODEL;
-  if (!apiKey || !model) {
+  if (!force && (!apiKey || !model)) {
     return Response.json({ error: "config" }, { status: 500 });
   }
 
@@ -65,23 +72,33 @@ export async function POST(request: Request) {
     return failureResponse(error);
   }
 
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = !force && apiKey ? new GoogleGenAI({ apiKey }) : null;
+  const geminiModel = model ?? "";
 
   try {
-    const result = await ingestPublicLink(pageUrl, {
+    const result = await ingestPublicLink(pageUrl, locale, {
       fromYoutube: async (watch) => {
-        const text = await generateIngestJson(ai, model, [
+        if (!ai) throw new IngestFailure("gemini", "missing_gemini");
+        const text = await generateIngestJson(ai, geminiModel, [
           { fileData: { fileUri: watch, mimeType: "video/mp4" } },
           { text: ingestPrompt(locale, "video") },
         ]);
         return parseIngestResult(JSON.parse(text));
       },
       fromMp4: async (filePath, caption) => {
-        const text = await analyzeMp4Path(ai, model, filePath, locale, caption);
+        if (!ai) throw new IngestFailure("gemini", "missing_gemini");
+        const text = await analyzeMp4Path(ai, geminiModel, filePath, locale, caption);
         return parseIngestResult(JSON.parse(text));
       },
       fromPageText: async (page) => {
-        const text = await generateIngestJson(ai, model, [{ text: `${ingestPrompt(locale, "page")}\n\n${page}` }]);
+        if (!ai) throw new IngestFailure("gemini", "missing_gemini");
+        const text = await generateIngestJson(ai, geminiModel, [
+          { text: `${ingestPrompt(locale, "page")}\n\n${page}` },
+        ]);
+        return parseIngestResult(JSON.parse(text));
+      },
+      fromFallbackText: async (page) => {
+        const text = await generateOllamaJson(`${ingestPrompt(locale, "text")}\n\n${page}`, ingestJsonSchema);
         return parseIngestResult(JSON.parse(text));
       },
       hasContent: hasFood,

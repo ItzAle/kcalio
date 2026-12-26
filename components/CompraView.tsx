@@ -237,7 +237,7 @@ export function CompraView() {
             <Check className="h-5 w-5" aria-hidden />
           </button>
           <div className="min-w-0 flex-1">
-            <p className={item.comprado ? "text-muted line-through" : "font-semibold"}>{item.nombre}</p>
+            <p className={`break-words ${item.comprado ? "text-muted line-through" : "font-semibold"}`}>{item.nombre}</p>
             {editing ? null : (
               <p className="mt-1 font-display text-2xl font-bold leading-none text-kcal">
                 {formatAmount(item.cantidad, locale)}

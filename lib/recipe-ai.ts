@@ -45,26 +45,45 @@ export const suggestResponseSchema = {
   required: ["ingredients"],
 };
 
+const createdRecipeProperties = {
+  nombre: { type: Type.STRING },
+  tipo_comida: { type: Type.STRING },
+  tiempo_min: { type: Type.NUMBER },
+  ingredientes: {
+    type: Type.ARRAY,
+    items: {
+      type: Type.OBJECT,
+      properties: {
+        ...nutritionFields,
+        gramos_base: { type: Type.NUMBER },
+      },
+      required: [...nutritionRequired, "gramos_base"],
+    },
+  },
+  preparacion: { type: Type.ARRAY, items: { type: Type.STRING } },
+};
+
+const createdRecipeRequired = ["nombre", "tipo_comida", "tiempo_min", "ingredientes", "preparacion"];
+
 export const createResponseSchema = {
   type: Type.OBJECT,
+  properties: createdRecipeProperties,
+  required: createdRecipeRequired,
+};
+
+export const createManyResponseSchema = {
+  type: Type.OBJECT,
   properties: {
-    nombre: { type: Type.STRING },
-    tipo_comida: { type: Type.STRING },
-    tiempo_min: { type: Type.NUMBER },
-    ingredientes: {
+    recipes: {
       type: Type.ARRAY,
       items: {
         type: Type.OBJECT,
-        properties: {
-          ...nutritionFields,
-          gramos_base: { type: Type.NUMBER },
-        },
-        required: [...nutritionRequired, "gramos_base"],
+        properties: createdRecipeProperties,
+        required: createdRecipeRequired,
       },
     },
-    preparacion: { type: Type.ARRAY, items: { type: Type.STRING } },
   },
-  required: ["nombre", "tipo_comida", "tiempo_min", "ingredientes", "preparacion"],
+  required: ["recipes"],
 };
 
 function macro(value: unknown, max: number) {
@@ -188,6 +207,37 @@ export function createPrompt(request: RecipeRequest, cook: CookContext = EMPTY_C
   ].join("\n");
 }
 
+export function createManyPrompt(
+  locale: Locale,
+  meal: MealType,
+  count: number,
+  existingNames: string[],
+  context: BriefIngredient[],
+  cook: CookContext = EMPTY_COOK_CONTEXT,
+) {
+  const available = context.length > 0 ? context.map(line).join("\n") : "(none)";
+  const existing = existingNames.length > 0 ? existingNames.map((name) => `- ${name}`).join("\n") : "(none)";
+  return [
+    `Create exactly ${count} distinct home recipes.`,
+    `Write every human-readable string in ${language(locale)}.`,
+    `tipo_comida must be exactly ${meal}.`,
+    ...cookContextLines(cook),
+    "Each recipe must be a complete dish a person would actually eat at this meal.",
+    "Never return a single ingredient, oil, spice, garlic, sauce, or raw produce as the dish.",
+    "Each recipe needs 3 to 7 ingredients that form a real plate, bowl, toast, or cooked dish.",
+    "Do not repeat these existing recipe names:",
+    existing,
+    "Foods the cook often has. Prefer these exact names when they fit:",
+    available,
+    "You may add salt, oil, water, or one spice when the dish needs it.",
+    "gramos_base is the grams for one serving of this meal.",
+    "tiempo_min is a positive integer.",
+    "preparacion is the ordered cooking steps. Do not include calorie arithmetic.",
+    "When a line includes nutrition per 100 g, copy those numbers exactly. Otherwise estimate realistic averages.",
+    "Do not compute recipe totals.",
+  ].join("\n");
+}
+
 export function parseSuggestedIngredients(value: unknown) {
   const record = asRecord(value);
   return parseBriefList(record?.ingredients, 6).filter(
@@ -242,4 +292,21 @@ export function parseCreatedRecipe(value: unknown, meal: MealType) {
     ingredientes,
     preparacion,
   };
+}
+
+export function parseCreatedRecipes(value: unknown, meal: MealType, limit: number) {
+  const record = asRecord(value);
+  const list = Array.isArray(record?.recipes) ? record.recipes : [];
+  const recipes: NonNullable<ReturnType<typeof parseCreatedRecipe>>[] = [];
+  const seen = new Set<string>();
+  for (const item of list) {
+    const recipe = parseCreatedRecipe(item, meal);
+    if (!recipe) continue;
+    const key = recipe.nombre.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    recipes.push(recipe);
+    if (recipes.length >= limit) break;
+  }
+  return recipes;
 }

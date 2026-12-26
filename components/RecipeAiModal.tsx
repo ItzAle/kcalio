@@ -3,6 +3,7 @@
 import { Sparkles } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
+import { GeneratePulse } from "@/components/GeneratePulse";
 import {
   Field,
   FilterChip,
@@ -471,13 +472,15 @@ export function RecipeAiModal({
             </button>
             <button type="button" className={buttonPrimary} disabled={working !== null} onClick={() => void create()}>
               <Sparkles className="h-5 w-5" aria-hidden />
-              {working === "create" ? t("aiGenerating") : t("aiGenerate")}
+              {t("aiGenerate")}
             </button>
           </div>
         )
       }
     >
-      {step === "brief" ? (
+      {working ? (
+        <GeneratePulse label={working === "create" ? t("aiGenerating") : t("aiRecommending")} />
+      ) : step === "brief" ? (
         <div className="grid gap-5">
           <p className={mutedText}>{t("aiIntro")}</p>
           <p className={mutedText}>{t("aiProfileHint")}</p>
@@ -517,7 +520,7 @@ export function RecipeAiModal({
             onClick={() => void recommend()}
           >
             <Sparkles className="h-5 w-5" aria-hidden />
-            {working === "suggest" ? t("aiRecommending") : t("aiRecommend")}
+            {t("aiRecommend")}
           </button>
           <div className="flex gap-2">
             <input

@@ -3,6 +3,7 @@ import {
   MEAL_TYPES,
   UNITS,
   type Category,
+  type ComidaGuardada,
   type ComidasSeleccionadas,
   type DishType,
   type Ingredient,
@@ -14,6 +15,7 @@ import {
   type PlanDiario,
   type Producto,
   type Receta,
+  type ScaledIngredient,
   type ShoppingOrigin,
   type Unit,
   isCategory,
@@ -21,6 +23,8 @@ import {
   isMealType,
   isShoppingOrigin,
   isUnit,
+  matchesMealPreset,
+  mealsFromDistribution,
 } from "@/lib/types";
 
 export function asRecord(value: unknown): Record<string, unknown> | null {
@@ -280,35 +284,66 @@ export function parseNavidadCompra(value: unknown): NavidadCompraItem[] {
   });
 }
 
+function parseScaledIngredient(value: unknown): ScaledIngredient | null {
+  const ingredient = parseIngredient(value);
+  const record = asRecord(value);
+  if (!ingredient || !record) return null;
+  return {
+    ...ingredient,
+    gramos: Math.max(0, asNumber(record.gramos, ingredient.gramos_base)),
+  };
+}
+
+function parseScaledIngredients(value: unknown): ScaledIngredient[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const ingredient = parseScaledIngredient(item);
+    return ingredient ? [ingredient] : [];
+  });
+}
+
+function parseComidaGuardada(value: unknown): ComidaGuardada | null {
+  const entry = asRecord(value);
+  if (!entry) return null;
+  const nombre = asString(entry.nombre);
+  if (!nombre) return null;
+  const recetaId = asString(entry.receta_id);
+  const tiempo = asNumber(entry.tiempo_min, Number.NaN);
+  return {
+    nombre,
+    kcal: Math.max(0, asNumber(entry.kcal)),
+    proteinas: Math.max(0, asNumber(entry.proteinas)),
+    hidratos: Math.max(0, asNumber(entry.hidratos)),
+    grasas: Math.max(0, asNumber(entry.grasas)),
+    receta_id: recetaId || null,
+    tiempo_min: Number.isFinite(tiempo) && tiempo >= 0 ? Math.round(tiempo) : null,
+    ingredientes: parseScaledIngredients(entry.ingredientes),
+  };
+}
+
 export function parseComidas(value: unknown): ComidasSeleccionadas {
   const record = asRecord(value);
   if (!record) return {};
   const result: ComidasSeleccionadas = {};
   for (const meal of MEAL_TYPES) {
-    const entry = asRecord(record[meal]);
-    if (!entry) continue;
-    const nombre = asString(entry.nombre);
-    if (!nombre) continue;
-    result[meal] = {
-      nombre,
-      kcal: Math.max(0, asNumber(entry.kcal)),
-      proteinas: Math.max(0, asNumber(entry.proteinas)),
-      hidratos: Math.max(0, asNumber(entry.hidratos)),
-      grasas: Math.max(0, asNumber(entry.grasas)),
-    };
+    const comida = parseComidaGuardada(record[meal]);
+    if (comida) result[meal] = comida;
   }
   return result;
 }
 
-export function parseDistribucion(value: unknown): Record<MealType, number> | null {
+export function parseDistribucion(value: unknown): Partial<Record<MealType, number>> | null {
   const record = asRecord(value);
   if (!record) return null;
-  const distribution = {} as Record<MealType, number>;
+  const distribution: Partial<Record<MealType, number>> = {};
   for (const meal of MEAL_TYPES) {
+    if (!(meal in record) || record[meal] == null || record[meal] === "") continue;
     const kcal = asNumber(record[meal], Number.NaN);
     if (!Number.isFinite(kcal) || kcal <= 0 || kcal > 20000) return null;
     distribution[meal] = Math.round(kcal);
   }
+  const meals = mealsFromDistribution(distribution);
+  if (!matchesMealPreset(meals)) return null;
   return distribution;
 }
 
@@ -318,17 +353,27 @@ export function parsePlan(value: unknown): PlanDiario | null {
   const id = asString(record.id);
   const userId = asString(record.user_id);
   const fecha = asString(record.fecha);
+  const nombre = asString(record.nombre) || (fecha ? `Plan ${fecha}` : "Plan");
   const distribucion = parseDistribucion(record.distribucion_kcal);
-  if (!id || !userId || !fecha || !distribucion) return null;
+  if (!id || !userId || !distribucion) return null;
   return {
     id,
     user_id: userId,
-    fecha,
+    nombre,
+    fecha: fecha || null,
     objetivo_kcal: Math.max(0, asNumber(record.objetivo_kcal)),
     distribucion_kcal: distribucion,
     comidas_seleccionadas: parseComidas(record.comidas_seleccionadas),
     created_at: asString(record.created_at),
   };
+}
+
+export function parsePlanes(value: unknown): PlanDiario[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const plan = parsePlan(item);
+    return plan ? [plan] : [];
+  });
 }
 
 export const categoryList: readonly Category[] = CATEGORIES;
