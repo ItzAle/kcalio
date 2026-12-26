@@ -38,7 +38,7 @@ const textareaClass =
 function SubmitButton({ label, pendingLabel }: { label: string; pendingLabel: string }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className={buttonPrimary} disabled={pending} aria-busy={pending}>
+    <button type="submit" className={`${buttonPrimary} w-full`} disabled={pending} aria-busy={pending}>
       {pending ? pendingLabel : label}
     </button>
   );
@@ -161,7 +161,7 @@ export function RegisterWizard() {
 
       <p className="font-display text-sm font-bold uppercase tracking-[0.18em] text-lime">{common("appName")}</p>
       <p className="text-sm font-semibold text-muted">{stepLabel}</p>
-      <h1 className="font-display text-4xl font-bold leading-none">{t("registerTitle")}</h1>
+      <h1 className="break-words font-display text-3xl font-bold leading-tight sm:text-4xl sm:leading-none">{t("registerTitle")}</h1>
       <p className="text-base text-muted">
         {step === 1 ? t("stepAccountHint") : step === 2 ? t("stepSocialHint") : t("stepNutritionHint")}
       </p>
@@ -344,7 +344,7 @@ export function RegisterWizard() {
         {step > 1 ? (
           <button
             type="button"
-            className={`${buttonSecondary} sm:flex-1`}
+            className={`${buttonSecondary} w-full sm:flex-1`}
             onClick={() => {
               setLocalError("");
               setStep((current) => current - 1);
@@ -354,7 +354,7 @@ export function RegisterWizard() {
           </button>
         ) : null}
         {step < 3 ? (
-          <button type="button" className={`${buttonPrimary} sm:flex-1`} disabled={checking} onClick={() => void goNext()}>
+          <button type="button" className={`${buttonPrimary} w-full sm:flex-1`} disabled={checking} onClick={() => void goNext()}>
             {checking ? t("pending") : t("next")}
           </button>
         ) : (

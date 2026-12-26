@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { asHttpUrl, asMealType, asNumber, asRecord, asString, parseIngredients } from "@/lib/parse";
+import { asHttpUrl, asMealType, asNumber, asRecord, asString, parseCookMethods, parseIngredients } from "@/lib/parse";
 import {
   ALLERGIES,
   BIO_MAX,
@@ -12,6 +12,7 @@ import {
   type CookingInterest,
   type DietType,
   type FoodPreference,
+  type CookMethod,
   type Ingredient,
   type MealType,
   type NutritionGoal,
@@ -37,6 +38,7 @@ export type CommunityRecipe = {
   user_id: string;
   nombre: string;
   tipo_comida: MealType;
+  metodos_coccion: CookMethod[];
   tiempo_min: number;
   preparacion: string[];
   ingredientes: Ingredient[];
@@ -123,6 +125,7 @@ export function parseCommunityRecipes(value: unknown): CommunityRecipe[] {
         user_id: userId,
         nombre,
         tipo_comida: asMealType(record.tipo_comida),
+        metodos_coccion: parseCookMethods(record.metodos_coccion),
         tiempo_min: Math.max(0, Math.round(asNumber(record.tiempo_min))),
         preparacion,
         ingredientes: parseIngredients(record.ingredientes),

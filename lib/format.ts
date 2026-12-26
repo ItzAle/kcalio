@@ -5,6 +5,13 @@ export function formatNumber(value: number, locale: string, digits = 0) {
   }).format(value);
 }
 
+export function formatEuro(value: number, locale: string) {
+  return new Intl.NumberFormat(locale === "es" ? "es-ES" : "en", {
+    style: "currency",
+    currency: "EUR",
+  }).format(value);
+}
+
 export function formatDateTime(iso: string, locale: string) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";

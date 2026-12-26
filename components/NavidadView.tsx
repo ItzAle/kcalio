@@ -3,6 +3,7 @@
 import { ExternalLink, FileSpreadsheet, Link2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { GeneratePulse } from "@/components/GeneratePulse";
 import {
   CategorySelect,
   EmptyState,
@@ -668,10 +669,10 @@ export function NavidadView() {
         title={t("title")}
         subtitle={t("subtitle")}
         action={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <button
               type="button"
-              className={buttonPrimary}
+              className={`${buttonPrimary} w-full sm:w-auto`}
               onClick={() => {
                 setImportError("");
                 setImportOpen(true);
@@ -680,10 +681,15 @@ export function NavidadView() {
               <Link2 className="h-4 w-4" aria-hidden />
               {t("fromLink")}
             </button>
-            <button type="button" className={buttonSecondary} onClick={openCreate}>
+            <button type="button" className={`${buttonSecondary} w-full sm:w-auto`} onClick={openCreate}>
               {t("addDish")}
             </button>
-            <button type="button" className={buttonSecondary} onClick={() => void exportExcel()} disabled={exporting}>
+            <button
+              type="button"
+              className={`${buttonSecondary} w-full sm:w-auto`}
+              onClick={() => void exportExcel()}
+              disabled={exporting}
+            >
               <FileSpreadsheet className="h-4 w-4" aria-hidden />
               {exporting ? t("exporting") : t("export")}
             </button>
@@ -692,9 +698,14 @@ export function NavidadView() {
       />
       <Status>{status}</Status>
       {error ? <p className={`mb-4 ${errorText}`}>{error}</p> : null}
-      <div className="mb-6 flex gap-2">
-        <FilterChip active={tab === "dishes"} label={t("tabDishes")} onClick={() => setTab("dishes")} />
-        <FilterChip active={tab === "shopping"} label={t("tabShopping")} onClick={() => setTab("shopping")} />
+      <div className="mb-6 grid grid-cols-2 gap-2">
+        <FilterChip active={tab === "dishes"} label={t("tabDishes")} onClick={() => setTab("dishes")} className="w-full" />
+        <FilterChip
+          active={tab === "shopping"}
+          label={t("tabShopping")}
+          onClick={() => setTab("shopping")}
+          className="w-full"
+        />
       </div>
       {loading ? <p className={mutedText}>{common("loading")}</p> : null}
 
@@ -706,7 +717,7 @@ export function NavidadView() {
             {dishes.map((dish) => (
               <li key={dish.id} className={cardClass}>
                 <p className={eyebrowClass}>{t(`types.${dish.tipo}`)}</p>
-                <h2 className="mt-2 font-display text-3xl font-bold leading-none">{dish.nombre}</h2>
+                <h2 className="mt-2 break-words font-display text-3xl font-bold leading-tight">{dish.nombre}</h2>
                 <p className="mt-2 text-sm text-muted">
                   {t("servings")}: {dish.raciones}
                 </p>
@@ -731,11 +742,11 @@ export function NavidadView() {
                     ))}
                   </ul>
                 ) : null}
-                <div className="mt-4 flex gap-2">
-                  <button type="button" className={buttonSecondary} onClick={() => openEdit(dish)}>
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <button type="button" className={`${buttonSecondary} w-full`} onClick={() => openEdit(dish)}>
                     {common("edit")}
                   </button>
-                  <button type="button" className={buttonDanger} onClick={() => void deleteDish(dish)}>
+                  <button type="button" className={`${buttonDanger} w-full`} onClick={() => void deleteDish(dish)}>
                     {common("delete")}
                   </button>
                 </div>
@@ -836,7 +847,7 @@ export function NavidadView() {
               onClick={() => void analyzeLink()}
               disabled={importing}
             >
-              {importing ? t("analyzingLink") : t("analyzeLink")}
+              {t("analyzeLink")}
             </button>
           }
         >
@@ -857,7 +868,7 @@ export function NavidadView() {
                 disabled={importing}
               />
             </Field>
-            {importing ? <p className={mutedText}>{t("analyzingLink")}</p> : null}
+            {importing ? <GeneratePulse label={t("analyzingLink")} /> : null}
             {importError ? <p className={errorText}>{importError}</p> : null}
           </form>
         </Modal>

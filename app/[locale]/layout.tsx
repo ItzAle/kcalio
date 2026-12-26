@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { routing } from "@/i18n/routing";
 import { getOptionalUser } from "@/lib/auth";
+import { requestChristmasSeason } from "@/lib/request-dates";
 
 import "../globals.css";
 
@@ -22,6 +23,10 @@ const barlow = Barlow_Condensed({
 });
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: "cover",
 };
 
@@ -50,7 +55,7 @@ export default async function LocaleLayout({
       lang={locale}
       className={`${manrope.variable} ${barlow.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col bg-background font-sans text-foreground">
+      <body className="flex min-h-full min-w-0 flex-col overflow-x-clip bg-background font-sans text-foreground">
         <NextIntlClientProvider locale={locale} messages={messages}>
           <Suspense>
             <ShellWithSession>{children}</ShellWithSession>
@@ -63,5 +68,10 @@ export default async function LocaleLayout({
 
 async function ShellWithSession({ children }: { children: React.ReactNode }) {
   const user = await getOptionalUser();
-  return <AppShell signedIn={Boolean(user)}>{children}</AppShell>;
+  const christmasOpen = await requestChristmasSeason();
+  return (
+    <AppShell signedIn={Boolean(user)} christmasOpen={christmasOpen}>
+      {children}
+    </AppShell>
+  );
 }

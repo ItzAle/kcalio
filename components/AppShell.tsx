@@ -1,34 +1,31 @@
 "use client";
 
-import { BookOpen, CalendarDays, Gift, House, LogOut, ShoppingCart, UserRound, Users, Video } from "lucide-react";
+import {
+  BookOpen,
+  CalendarDays,
+  Ellipsis,
+  House,
+  ShoppingCart,
+  UserRound,
+  Video,
+  X,
+} from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { AccountMenuPanel, isSecondaryPath } from "@/components/AccountMenu";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { VideoIngestModal } from "@/components/VideoIngestModal";
 import { buttonPrimary, buttonSecondary } from "@/components/ui";
 import { Link, usePathname } from "@/i18n/navigation";
 import { OPEN_VIDEO_EVENT } from "@/lib/events";
-import { signOutAction } from "@/lib/auth-actions";
 import { createClient } from "@/lib/supabase/client";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
-const links = [
+const dailyLinks = [
   { href: "/", key: "home", icon: House },
   { href: "/recetas", key: "recipes", icon: BookOpen },
-  { href: "/comunidad", key: "community", icon: Users },
-  { href: "/compra", key: "shopping", icon: ShoppingCart },
   { href: "/plan-diario", key: "plan", icon: CalendarDays },
-  { href: "/perfil", key: "profile", icon: UserRound },
-] as const;
-
-const desktopLinks = [
-  { href: "/", key: "home", icon: House },
-  { href: "/recetas", key: "recipes", icon: BookOpen },
-  { href: "/comunidad", key: "community", icon: Users },
   { href: "/compra", key: "shopping", icon: ShoppingCart },
-  { href: "/navidad", key: "christmas", icon: Gift },
-  { href: "/plan-diario", key: "plan", icon: CalendarDays },
-  { href: "/perfil", key: "profile", icon: UserRound },
 ] as const;
 
 function isActive(pathname: string, href: string) {
@@ -39,9 +36,11 @@ function isActive(pathname: string, href: string) {
 export function AppShell({
   children,
   signedIn,
+  christmasOpen,
 }: {
   children: React.ReactNode;
   signedIn: boolean;
+  christmasOpen: boolean;
 }) {
   const t = useTranslations("nav");
   const landing = useTranslations("landing");
@@ -49,15 +48,19 @@ export function AppShell({
   const pathname = usePathname();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
+  const [menuRoute, setMenuRoute] = useState<string | null>(null);
   const [authed, setAuthed] = useState(signedIn);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const routeKey = `${locale}:${pathname}`;
+  const menuOpen = menuRoute === routeKey;
   const authRoute = pathname === "/login" || pathname === "/registro";
   const landingRoute = pathname === "/" && !authed;
   const publicRoute = authRoute || landingRoute;
+  const appChrome = authed && !publicRoute;
   const configured = Boolean(getSupabaseEnv());
-  const activeIndex = Math.max(
-    0,
-    links.findIndex((item) => isActive(pathname, item.href)),
-  );
+  const secondaryActive = isSecondaryPath(pathname, christmasOpen);
+  const dailyIndex = dailyLinks.findIndex((item) => isActive(pathname, item.href));
+  const activeIndex = menuOpen || secondaryActive || dailyIndex < 0 ? 4 : dailyIndex;
 
   useEffect(() => {
     if (!configured) return;
@@ -75,66 +78,146 @@ export function AppShell({
     return () => window.removeEventListener(OPEN_VIDEO_EVENT, openModal);
   }, []);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenuRoute(null);
+    }
+    function onPointer(event: MouseEvent) {
+      if (window.matchMedia("(max-width: 767px)").matches) return;
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuRoute(null);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onPointer);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onPointer);
+    };
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const previous = document.body.style.overflow;
+    const media = window.matchMedia("(max-width: 767px)");
+    if (media.matches) document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [menuOpen]);
+
+  useEffect(() => {
+    const preventGesture = (event: Event) => {
+      event.preventDefault();
+    };
+    const preventPinch = (event: TouchEvent) => {
+      if (event.touches.length > 1) event.preventDefault();
+    };
+    document.addEventListener("gesturestart", preventGesture);
+    document.addEventListener("gesturechange", preventGesture);
+    document.addEventListener("touchmove", preventPinch, { passive: false });
+    return () => {
+      document.removeEventListener("gesturestart", preventGesture);
+      document.removeEventListener("gesturechange", preventGesture);
+      document.removeEventListener("touchmove", preventPinch);
+    };
+  }, []);
+
+  function closeMenu() {
+    setMenuRoute(null);
+  }
+
+  function toggleMenu() {
+    setMenuRoute((current) => (current === routeKey ? null : routeKey));
+  }
+
   return (
-    <div className="flex min-h-full flex-1 flex-col">
-      <header className="sticky top-0 z-40 border-b border-line bg-background/90 backdrop-blur">
+    <div className="flex min-h-full min-w-0 flex-1 flex-col">
+      <header className="sticky top-0 z-40 border-b border-line bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div
-          className={`mx-auto flex w-full max-w-6xl items-center gap-3 px-4 ${
-            landingRoute ? "min-h-16 flex-wrap py-2" : "h-16"
+          className={`mx-auto flex w-full min-w-0 max-w-6xl items-center gap-2 px-3 sm:gap-3 sm:px-4 ${
+            landingRoute ? "min-h-16 flex-wrap py-2" : "min-h-16 py-2"
           }`}
         >
           <Link href="/" className="shrink-0 font-display text-3xl font-bold leading-none tracking-tight text-ink">
             {common("appName")}
           </Link>
-          {publicRoute ? null : (
-            <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label={common("appName")}>
-              {desktopLinks.map((item) => {
-                const Icon = item.icon;
+          {appChrome ? (
+            <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label={t("menu")}>
+              {dailyLinks.map((item) => {
                 const active = isActive(pathname, item.href);
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`inline-flex items-center gap-1.5 rounded-2xl px-3 py-2 text-sm font-semibold transition ${
+                    className={`inline-flex items-center rounded-2xl px-3 py-2 text-sm font-semibold transition ${
                       active ? "bg-lime text-lime-ink" : "text-muted hover:bg-surface hover:text-ink"
                     }`}
                   >
-                    <Icon className="h-4 w-4" aria-hidden />
                     {t(item.key)}
                   </Link>
                 );
               })}
             </nav>
-          )}
-          <div className={`ml-auto flex items-center gap-2 ${landingRoute ? "max-sm:w-full max-sm:justify-between" : ""}`}>
-            <LanguageSwitcher />
+          ) : null}
+          <div
+            className={`ml-auto flex min-w-0 items-center gap-2 ${
+              landingRoute ? "max-sm:w-full max-sm:flex-wrap max-sm:justify-between" : ""
+            }`}
+          >
+            {appChrome ? null : <LanguageSwitcher />}
             {landingRoute ? (
-              <div className="flex items-center gap-2">
-                <Link href="/login" className={`${buttonSecondary} h-11 shrink-0 whitespace-nowrap px-3`}>
+              <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+                <Link
+                  href="/login"
+                  className={`${buttonSecondary} min-h-11 shrink-0 px-3 text-sm sm:text-base`}
+                >
                   {landing("signIn")}
                 </Link>
-                <Link href="/registro" className={`${buttonPrimary} h-11 shrink-0 whitespace-nowrap px-3`}>
+                <Link
+                  href="/registro"
+                  className={`${buttonPrimary} min-h-11 shrink-0 px-3 text-sm sm:text-base`}
+                >
                   {landing("signUp")}
                 </Link>
               </div>
             ) : null}
-            {authed ? (
-              <button type="button" className={`${buttonPrimary} h-11 px-3`} onClick={() => setOpen(true)}>
+            {appChrome ? (
+              <button
+                type="button"
+                className={`${buttonPrimary} min-h-11 px-3`}
+                onClick={() => setOpen(true)}
+              >
                 <Video className="h-4 w-4" aria-hidden />
                 <span className="max-sm:sr-only">{t("analyze")}</span>
               </button>
             ) : null}
-            {authed ? (
-              <form action={signOutAction}>
-                <input type="hidden" name="locale" value={locale} />
+            {appChrome ? (
+              <div className="relative" ref={menuRef}>
                 <button
-                  type="submit"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-line bg-surface text-ink transition active:scale-[0.98]"
-                  aria-label={common("signOut")}
+                  type="button"
+                  className={`inline-flex h-11 w-11 items-center justify-center rounded-2xl border transition active:scale-[0.98] ${
+                    menuOpen || secondaryActive
+                      ? "border-lime bg-lime text-lime-ink"
+                      : "border-line bg-surface text-ink"
+                  }`}
+                  aria-label={t("account")}
+                  aria-expanded={menuOpen}
+                  aria-controls="account-menu"
+                  onClick={toggleMenu}
                 >
-                  <LogOut className="h-4 w-4" />
+                  <UserRound className="h-4 w-4" />
                 </button>
-              </form>
+                {menuOpen ? (
+                  <div
+                    id="account-menu"
+                    className="absolute right-0 top-[calc(100%+0.5rem)] z-50 hidden max-h-[min(32rem,calc(100dvh-6rem))] w-72 overflow-y-auto rounded-3xl border border-line bg-surface p-3 shadow-card md:block"
+                  >
+                    <AccountMenuPanel christmasOpen={christmasOpen} onNavigate={closeMenu} />
+                  </div>
+                ) : null}
+              </div>
             ) : null}
           </div>
         </div>
@@ -143,39 +226,83 @@ export function AppShell({
         className={
           landingRoute
             ? "w-full flex-1"
-            : `rise mx-auto w-full max-w-6xl flex-1 px-4 py-6 ${publicRoute ? "pb-10" : "pb-28 md:pb-10"}`
+            : `rise mx-auto w-full min-w-0 max-w-6xl flex-1 px-3 py-6 sm:px-4 ${publicRoute ? "pb-10" : "pb-28 md:pb-10"}`
         }
       >
         {children}
       </main>
-      {publicRoute || !authed ? null : (
+      {appChrome ? (
         <nav
           className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-background/95 backdrop-blur md:hidden"
-          aria-label={common("appName")}
+          aria-label={t("menu")}
           style={{ ["--nav-index" as string]: activeIndex }}
         >
           <span className="nav-pill" aria-hidden />
-          <ul className="relative grid grid-cols-6 pb-[env(safe-area-inset-bottom)]">
-            {links.map((item) => {
+          <ul className="relative grid grid-cols-5 pb-[env(safe-area-inset-bottom)]">
+            {dailyLinks.map((item) => {
               const Icon = item.icon;
-              const active = isActive(pathname, item.href);
+              const active = !menuOpen && !secondaryActive && isActive(pathname, item.href);
               return (
-                <li key={item.href}>
+                <li key={item.href} className="min-w-0">
                   <Link
                     href={item.href}
-                    className={`relative z-10 flex flex-col items-center gap-1 px-1 py-2.5 text-[11px] font-semibold ${
+                    className={`relative z-10 flex min-w-0 flex-col items-center gap-1 px-0.5 py-2.5 text-center text-[11px] font-semibold leading-tight ${
                       active ? "text-lime-ink" : "text-muted"
                     }`}
                   >
-                    <Icon className="h-5 w-5" aria-hidden />
-                    {t(item.key)}
+                    <Icon className="h-5 w-5 shrink-0" aria-hidden />
+                    <span className="max-w-full break-words">{t(item.key)}</span>
                   </Link>
                 </li>
               );
             })}
+            <li className="min-w-0">
+              <button
+                type="button"
+                className={`relative z-10 flex w-full min-w-0 flex-col items-center gap-1 px-0.5 py-2.5 text-center text-[11px] font-semibold leading-tight ${
+                  menuOpen || secondaryActive ? "text-lime-ink" : "text-muted"
+                }`}
+                aria-expanded={menuOpen}
+                aria-controls="more-menu"
+                onClick={toggleMenu}
+              >
+                <Ellipsis className="h-5 w-5 shrink-0" aria-hidden />
+                <span className="max-w-full break-words">{t("more")}</span>
+              </button>
+            </li>
           </ul>
         </nav>
-      )}
+      ) : null}
+      {menuOpen && appChrome ? (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/50"
+            aria-label={t("closeMenu")}
+            onClick={closeMenu}
+          />
+          <div
+            id="more-menu"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("more")}
+            className="absolute inset-x-0 bottom-0 max-h-[min(85dvh,40rem)] overflow-y-auto rounded-t-3xl border-t border-line bg-surface px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 shadow-card"
+          >
+            <div className="mb-4 flex items-center gap-3">
+              <h2 className="min-w-0 flex-1 font-display text-3xl font-bold leading-none">{t("more")}</h2>
+              <button
+                type="button"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line bg-background text-ink transition active:scale-[0.98]"
+                onClick={closeMenu}
+                aria-label={t("closeMenu")}
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <AccountMenuPanel christmasOpen={christmasOpen} onNavigate={closeMenu} />
+          </div>
+        </div>
+      ) : null}
       {open ? <VideoIngestModal onClose={() => setOpen(false)} /> : null}
     </div>
   );

@@ -1,15 +1,17 @@
 import { GoogleGenAI } from "@google/genai";
 import { generateStructuredJson, IngestFailure, type IngestPart } from "@/lib/gemini-ingest";
-import { navidadIngestPrompt, navidadIngestSchema } from "@/lib/gemini-navidad";
+import { navidadIngestPrompt, navidadIngestSchema, navidadJsonSchema } from "@/lib/gemini-navidad";
+import { isChristmasSeason } from "@/lib/dates";
 import { parseLocale } from "@/lib/ingest";
 import { ingestPublicLink } from "@/lib/link-ingest";
 import { LinkSourceError, publicHttpUrl } from "@/lib/link-source";
 import { hasNavidadDishes, parseNavidadIngest, type NavidadIngestResult } from "@/lib/navidad-ingest";
+import { forceOllamaFallback, generateOllamaJson } from "@/lib/ollama-fallback";
 import { asRecord, asString } from "@/lib/parse";
 import { createClient } from "@/lib/supabase/server";
 import { analyzeMp4Path } from "@/lib/video-file";
 
-export const maxDuration = 120;
+export const maxDuration = 180;
 
 function failureResponse(error: unknown) {
   if (error instanceof LinkSourceError) {
@@ -29,9 +31,14 @@ async function readDish(ai: GoogleGenAI, model: string, parts: IngestPart[]) {
 }
 
 export async function POST(request: Request) {
+  if (!isChristmasSeason(new Date())) {
+    return Response.json({ error: "unavailable" }, { status: 404 });
+  }
+
+  const force = forceOllamaFallback();
   const apiKey = process.env.GEMINI_API_KEY;
   const model = process.env.GEMINI_MODEL;
-  if (!apiKey || !model) {
+  if (!force && (!apiKey || !model)) {
     return Response.json({ error: "config" }, { status: 500 });
   }
 
@@ -68,24 +75,37 @@ export async function POST(request: Request) {
     return failureResponse(error);
   }
 
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = !force && apiKey ? new GoogleGenAI({ apiKey }) : null;
+  const geminiModel = model ?? "";
 
   try {
-    const result = await ingestPublicLink<NavidadIngestResult[]>(pageUrl, {
-      fromYoutube: (watch) =>
-        readDish(ai, model, [
+    const result = await ingestPublicLink<NavidadIngestResult[]>(pageUrl, locale, {
+      fromYoutube: (watch) => {
+        if (!ai) throw new IngestFailure("gemini", "missing_gemini");
+        return readDish(ai, geminiModel, [
           { fileData: { fileUri: watch, mimeType: "video/mp4" } },
           { text: navidadIngestPrompt(locale, "video") },
-        ]),
+        ]);
+      },
       fromMp4: async (filePath, caption) => {
-        const text = await analyzeMp4Path(ai, model, filePath, locale, caption, {
+        if (!ai) throw new IngestFailure("gemini", "missing_gemini");
+        const text = await analyzeMp4Path(ai, geminiModel, filePath, locale, caption, {
           prompt: navidadIngestPrompt(locale, "video"),
-          generate: (parts) => generateStructuredJson(ai, model, parts, navidadIngestSchema),
+          generate: (parts) => generateStructuredJson(ai, geminiModel, parts, navidadIngestSchema),
         });
         return parseNavidadIngest(JSON.parse(text));
       },
-      fromPageText: (page) =>
-        readDish(ai, model, [{ text: `${navidadIngestPrompt(locale, "page")}\n\n${page}` }]),
+      fromPageText: (page) => {
+        if (!ai) throw new IngestFailure("gemini", "missing_gemini");
+        return readDish(ai, geminiModel, [{ text: `${navidadIngestPrompt(locale, "page")}\n\n${page}` }]);
+      },
+      fromFallbackText: async (page) => {
+        const text = await generateOllamaJson(
+          `${navidadIngestPrompt(locale, "text")}\n\n${page}`,
+          navidadJsonSchema,
+        );
+        return parseNavidadIngest(JSON.parse(text));
+      },
       hasContent: hasNavidadDishes,
     });
     if (!hasNavidadDishes(result)) {

@@ -1,5 +1,5 @@
-import { asNumber, asString, asCategory, asMealType, asUnit, asRecord } from "@/lib/parse";
-import type { Ingredient, Locale, MealType } from "@/lib/types";
+import { asNumber, asString, asCategory, asMealType, asUnit, asRecord, parseCookMethods } from "@/lib/parse";
+import type { CookMethod, Ingredient, Locale, MealType } from "@/lib/types";
 import { isLocale } from "@/lib/types";
 
 export type IngestKind = "compra" | "receta" | "ambos";
@@ -19,6 +19,7 @@ export type IngestProduct = {
 export type IngestRecipe = {
   nombre: string;
   tipo_comida: MealType;
+  metodos_coccion: CookMethod[];
   tiempo_min: number;
   ingredientes: Ingredient[];
   preparacion: string[];
@@ -79,6 +80,7 @@ function parseRecipe(value: unknown): IngestRecipe | null {
   return {
     nombre,
     tipo_comida: asMealType(record.tipo_comida),
+    metodos_coccion: parseCookMethods(record.metodos_coccion),
     tiempo_min: Math.max(0, Math.round(asNumber(record.tiempo_min))),
     ingredientes,
     preparacion,

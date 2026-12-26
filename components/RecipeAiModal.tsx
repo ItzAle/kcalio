@@ -3,6 +3,7 @@
 import { Sparkles } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
+import { GeneratePulse } from "@/components/GeneratePulse";
 import {
   Field,
   FilterChip,
@@ -15,10 +16,10 @@ import {
   mutedText,
 } from "@/components/ui";
 import { normalizeName } from "@/lib/ingest";
-import { asNumber, asRecord, asString } from "@/lib/parse";
+import { asNumber, asRecord, asString, parseCookMethods } from "@/lib/parse";
 import type { BriefIngredient } from "@/lib/recipe-ai";
 import { createClient } from "@/lib/supabase/client";
-import { MEAL_TYPES, isLocale, type Ingredient, type MealType, type Producto, type Receta } from "@/lib/types";
+import { MEAL_TYPES, isLocale, type CookMethod, type Ingredient, type MealType, type Producto, type Receta } from "@/lib/types";
 
 type Source = "routine" | "pantry" | "community" | "custom" | "suggested";
 
@@ -36,6 +37,7 @@ type Choice = {
 type CreatedRecipe = {
   nombre: string;
   tipo_comida: MealType;
+  metodos_coccion: CookMethod[];
   tiempo_min: number;
   ingredientes: Ingredient[];
   preparacion: string[];
@@ -143,6 +145,7 @@ function readCreated(value: unknown): CreatedRecipe | null {
   return {
     nombre,
     tipo_comida: tipo as MealType,
+    metodos_coccion: parseCookMethods(recipe.metodos_coccion),
     tiempo_min: Math.max(0, Math.round(asNumber(recipe.tiempo_min))),
     ingredientes,
     preparacion,
@@ -471,13 +474,15 @@ export function RecipeAiModal({
             </button>
             <button type="button" className={buttonPrimary} disabled={working !== null} onClick={() => void create()}>
               <Sparkles className="h-5 w-5" aria-hidden />
-              {working === "create" ? t("aiGenerating") : t("aiGenerate")}
+              {t("aiGenerate")}
             </button>
           </div>
         )
       }
     >
-      {step === "brief" ? (
+      {working ? (
+        <GeneratePulse label={working === "create" ? t("aiGenerating") : t("aiRecommending")} />
+      ) : step === "brief" ? (
         <div className="grid gap-5">
           <p className={mutedText}>{t("aiIntro")}</p>
           <p className={mutedText}>{t("aiProfileHint")}</p>
@@ -517,7 +522,7 @@ export function RecipeAiModal({
             onClick={() => void recommend()}
           >
             <Sparkles className="h-5 w-5" aria-hidden />
-            {working === "suggest" ? t("aiRecommending") : t("aiRecommend")}
+            {t("aiRecommend")}
           </button>
           <div className="flex gap-2">
             <input

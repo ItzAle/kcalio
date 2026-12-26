@@ -4,6 +4,7 @@ import { ImagePlus, Sparkles } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import {
+  CookMethodPicker,
   EmptyState,
   Field,
   FilterChip,
@@ -16,6 +17,7 @@ import {
   StepSheet,
   PageHeader,
   Status,
+  formatCookMethods,
   buttonDanger,
   buttonPrimary,
   buttonSecondary,
@@ -29,18 +31,38 @@ import { shareRecipe } from "@/lib/community";
 import { DATA_EVENT, notifyDataChanged, openVideoModal } from "@/lib/events";
 import { deleteRecipeImage, isRecipeImage, RECIPE_IMAGE_ACCEPT, uploadRecipeImage } from "@/lib/images";
 import { normalizeName } from "@/lib/ingest";
-import { addMissingToShopping, rememberIngredients, stockFromIngredients } from "@/lib/pantry";
+import { formatNumber } from "@/lib/format";
+import {
+  addSelectedToShopping,
+  listedMatch,
+  loadListedStock,
+  rememberIngredients,
+  stockFromIngredients,
+  type ListedStock,
+} from "@/lib/pantry";
 import { recipeTotals } from "@/lib/nutrition";
 import { asRecord, asString, parseProductos, parseRecetas } from "@/lib/parse";
 import { createClient } from "@/lib/supabase/client";
 import {
+  COOK_METHODS,
   isLocale,
   MEAL_TYPES,
+  type CookMethod,
   type Ingredient,
   type MealType,
   type Producto,
   type Receta,
+  type Unit,
 } from "@/lib/types";
+
+type ShoppingPickItem = {
+  key: string;
+  nombre: string;
+  cantidad: number;
+  unidad: Unit;
+  listed: ListedStock | null;
+  selected: boolean;
+};
 
 type IngredientDraft = {
   producto_id: string;
@@ -55,6 +77,7 @@ type IngredientDraft = {
 type Draft = {
   nombre: string;
   tipo_comida: MealType;
+  metodos_coccion: CookMethod[];
   tiempo_min: string;
   ingredientes: IngredientDraft[];
   preparacion: string[];
@@ -78,6 +101,7 @@ function emptyDraft(): Draft {
   return {
     nombre: "",
     tipo_comida: "comida",
+    metodos_coccion: [],
     tiempo_min: "20",
     ingredientes: [blankIngredient()],
     preparacion: [""],
@@ -163,20 +187,32 @@ function readNonNegative(value: string) {
   return numeric;
 }
 
+function recipeMatchesQuery(recipe: Receta, query: string) {
+  const needle = normalizeName(query);
+  if (!needle) return true;
+  if (normalizeName(recipe.nombre).includes(needle)) return true;
+  return recipe.ingredientes.some((ingredient) => normalizeName(ingredient.nombre).includes(needle));
+}
+
 export function RecetasView() {
   const t = useTranslations("recipes");
   const common = useTranslations("common");
   const meals = useTranslations("meals");
+  const cookMethods = useTranslations("cookMethods");
+  const units = useTranslations("units");
   const localeValue = useLocale();
   const locale = isLocale(localeValue) ? localeValue : "es";
   const [recipes, setRecipes] = useState<Receta[]>([]);
   const [products, setProducts] = useState<Producto[]>([]);
   const [sharedIds, setSharedIds] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState<MealType | "all">("all");
+  const [methodFilter, setMethodFilter] = useState<CookMethod | "all">("all");
+  const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [viewing, setViewing] = useState<Receta | null>(null);
+  const [shoppingPick, setShoppingPick] = useState<ShoppingPickItem[] | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -191,7 +227,8 @@ export function RecetasView() {
       supabase.from("recetas_globales").select("origen_receta_id"),
     ]);
     if (recipeResult.error || productResult.error) {
-      setError(common("error"));
+      const message = recipeResult.error?.message ?? "";
+      setError(message.includes("metodos_coccion") ? t("missingCookSchema") : common("error"));
       setLoading(false);
       return;
     }
@@ -212,7 +249,7 @@ export function RecetasView() {
     }
     setError("");
     setLoading(false);
-  }, [common]);
+  }, [common, t]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -236,8 +273,53 @@ export function RecetasView() {
     return () => URL.revokeObjectURL(url);
   }, [draft?.imagen_file]);
 
-  const visible = recipes.filter((recipe) => filter === "all" || recipe.tipo_comida === filter);
+  const searched = recipes.filter((recipe) => recipeMatchesQuery(recipe, query));
+  const methodMatched =
+    methodFilter === "all"
+      ? searched
+      : searched.filter((recipe) => recipe.metodos_coccion.includes(methodFilter));
+  const mealCounts = MEAL_TYPES.reduce(
+    (counts, meal) => {
+      counts[meal] = methodMatched.filter((recipe) => recipe.tipo_comida === meal).length;
+      return counts;
+    },
+    {} as Record<MealType, number>,
+  );
+  const mealMatched = searched.filter((recipe) => filter === "all" || recipe.tipo_comida === filter);
+  const methodCounts = COOK_METHODS.reduce(
+    (counts, method) => {
+      counts[method] = mealMatched.filter((recipe) => recipe.metodos_coccion.includes(method)).length;
+      return counts;
+    },
+    {} as Record<CookMethod, number>,
+  );
+  const visible = mealMatched.filter(
+    (recipe) => methodFilter === "all" || recipe.metodos_coccion.includes(methodFilter),
+  );
+  const grouped = MEAL_TYPES.flatMap((meal) => {
+    const items = visible.filter((recipe) => recipe.tipo_comida === meal);
+    return items.length > 0 ? [{ meal, items }] : [];
+  });
   const draftPreview = previewUrl ?? draft?.imagen_url ?? null;
+  const searching = query.trim().length > 0;
+
+  function recipeCards(items: Receta[]) {
+    return items.map((recipe) => {
+      const totals = recipeTotals(recipe.ingredientes);
+      const methods = formatCookMethods(recipe.metodos_coccion, cookMethods);
+      return (
+        <QuickCard
+          key={recipe.id}
+          title={recipe.nombre}
+          kicker={`${meals(recipe.tipo_comida)} · ${recipe.tiempo_min} ${common("minutes")}${methods ? ` · ${methods}` : ""}${sharedIds.has(recipe.id) ? ` · ${t("sharedBadge")}` : ""}`}
+          kcal={Math.round(totals.kcal)}
+          image={recipe.imagen_url}
+          mealType={recipe.tipo_comida}
+          onClick={() => setViewing(recipe)}
+        />
+      );
+    });
+  }
 
   function storageError(message: string | null) {
     if (!message || message === "invalid") return t("photoInvalid");
@@ -250,6 +332,7 @@ export function RecetasView() {
 
   function shareError(message: string) {
     const lower = message.toLowerCase();
+    if (lower.includes("metodos_coccion")) return t("missingCookSchema");
     if (
       lower.includes("recetas_globales") ||
       lower.includes("origen_receta") ||
@@ -281,6 +364,7 @@ export function RecetasView() {
     setDraft({
       nombre: recipe.nombre,
       tipo_comida: recipe.tipo_comida,
+      metodos_coccion: recipe.metodos_coccion,
       tiempo_min: String(recipe.tiempo_min),
       ingredientes: recipe.ingredientes.map((ingredient) => ({
         producto_id: ingredient.producto_id ?? "",
@@ -376,6 +460,7 @@ export function RecetasView() {
     const payload = {
       nombre: draft.nombre.trim(),
       tipo_comida: draft.tipo_comida,
+      metodos_coccion: draft.metodos_coccion,
       tiempo_min: Math.round(tiempo),
       ingredientes: linked,
       preparacion: draft.preparacion.map((step) => step.trim()).filter(Boolean),
@@ -385,7 +470,13 @@ export function RecetasView() {
       ? await supabase.from("recetas").update(payload).eq("id", editingId)
       : await supabase.from("recetas").insert({ ...payload, user_id: data.user.id });
     if (result.error) {
-      setError(result.error.message.includes("imagen_url") ? t("missingBucket") : common("error"));
+      setError(
+        result.error.message.includes("imagen_url")
+          ? t("missingBucket")
+          : result.error.message.includes("metodos_coccion")
+            ? t("missingCookSchema")
+            : common("error"),
+      );
       setWorking(false);
       return;
     }
@@ -398,17 +489,75 @@ export function RecetasView() {
     notifyDataChanged();
   }
 
-  async function addToShopping(recipe: Receta) {
+  async function openShoppingPick(recipe: Receta) {
+    setWorking(true);
+    setError("");
+    const supabase = createClient();
+    const listed = await loadListedStock(supabase);
+    setWorking(false);
+    if (listed.error) {
+      setError(common("error"));
+      return;
+    }
+    const picks = new Map<string, ShoppingPickItem>();
+    for (const item of stockFromIngredients(recipe.ingredientes)) {
+      const key = normalizeName(item.nombre);
+      if (!key || picks.has(key)) continue;
+      const match = listedMatch(listed.items, item.nombre);
+      picks.set(key, {
+        key,
+        nombre: item.nombre,
+        cantidad: item.cantidad,
+        unidad: item.unidad,
+        listed: match,
+        selected: match === null,
+      });
+    }
+    setShoppingPick([...picks.values()]);
+  }
+
+  async function confirmShoppingPick() {
+    if (!shoppingPick) return;
+    const selected = shoppingPick.filter((item) => item.selected);
+    if (selected.length === 0) {
+      setError(t("shoppingPickNone"));
+      return;
+    }
+    setWorking(true);
     const supabase = createClient();
     const { data } = await supabase.auth.getUser();
-    if (!data.user) return;
-    const result = await addMissingToShopping(supabase, data.user.id, stockFromIngredients(recipe.ingredientes));
+    if (!data.user) {
+      setWorking(false);
+      return;
+    }
+    const selectedKeys = new Set(selected.map((item) => item.key));
+    const source = viewing
+      ? stockFromIngredients(viewing.ingredientes).filter((item) => selectedKeys.has(normalizeName(item.nombre)))
+      : selected.map((item) => ({
+          nombre: item.nombre,
+          categoria: "otros" as const,
+          kcal_100g: 0,
+          proteinas_100g: 0,
+          hidratos_100g: 0,
+          grasas_100g: 0,
+          cantidad: item.cantidad,
+          unidad: item.unidad,
+        }));
+    const result = await addSelectedToShopping(supabase, data.user.id, source);
+    setWorking(false);
     if (result.error) {
       setError(common("error"));
       return;
     }
+    setShoppingPick(null);
     setError("");
-    setStatus(result.added > 0 ? t("addedToShopping", { count: result.added }) : t("alreadyOnList"));
+    if (result.added > 0 && result.increased > 0) {
+      setStatus(t("addedAndIncreased", { added: result.added, increased: result.increased }));
+    } else if (result.increased > 0) {
+      setStatus(t("increasedShopping", { count: result.increased }));
+    } else {
+      setStatus(t("addedToShopping", { count: result.added }));
+    }
     notifyDataChanged();
   }
 
@@ -499,15 +648,15 @@ export function RecetasView() {
         title={t("title")}
         subtitle={t("subtitle")}
         action={
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={buttonPrimary} onClick={() => setAiOpen(true)}>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <button type="button" className={`${buttonPrimary} w-full sm:w-auto`} onClick={() => setAiOpen(true)}>
               <Sparkles className="h-5 w-5" aria-hidden />
               {t("aiButton")}
             </button>
-            <button type="button" className={buttonSecondary} onClick={openVideoModal}>
+            <button type="button" className={`${buttonSecondary} w-full sm:w-auto`} onClick={openVideoModal}>
               {t("fromVideo")}
             </button>
-            <button type="button" className={buttonSecondary} onClick={openCreate}>
+            <button type="button" className={`${buttonSecondary} w-full sm:w-auto`} onClick={openCreate}>
               {t("addRecipe")}
             </button>
           </div>
@@ -515,34 +664,65 @@ export function RecetasView() {
       />
       <Status>{status}</Status>
       {error && !draft ? <p className={`mb-4 ${errorText}`}>{error}</p> : null}
+      <input
+        className={`${inputClass} mb-4`}
+        value={query}
+        placeholder={t("searchPlaceholder")}
+        aria-label={common("search")}
+        onChange={(event) => setQuery(event.target.value)}
+      />
       <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
-        <FilterChip active={filter === "all"} label={common("all")} onClick={() => setFilter("all")} />
+        <FilterChip
+          active={filter === "all"}
+          label={loading ? common("all") : t("filterCount", { label: common("all"), count: methodMatched.length })}
+          onClick={() => setFilter("all")}
+        />
         {MEAL_TYPES.map((meal) => (
           <FilterChip
             key={meal}
             active={filter === meal}
-            label={meals(meal)}
+            label={loading ? meals(meal) : t("filterCount", { label: meals(meal), count: mealCounts[meal] })}
             onClick={() => setFilter(meal)}
           />
         ))}
       </div>
-      {loading ? <p className={mutedText}>{common("loading")}</p> : null}
-      {!loading && visible.length === 0 ? <EmptyState>{t("empty")}</EmptyState> : null}
-      <div className="grid gap-2 sm:grid-cols-2">
-        {visible.map((recipe) => {
-          const totals = recipeTotals(recipe.ingredientes);
-          return (
-            <QuickCard
-              key={recipe.id}
-              title={recipe.nombre}
-              kicker={`${meals(recipe.tipo_comida)} · ${recipe.tiempo_min} ${common("minutes")}${sharedIds.has(recipe.id) ? ` · ${t("sharedBadge")}` : ""}`}
-              kcal={Math.round(totals.kcal)}
-              image={recipe.imagen_url}
-              onClick={() => setViewing(recipe)}
-            />
-          );
-        })}
+      <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
+        <FilterChip
+          active={methodFilter === "all"}
+          label={loading ? common("all") : t("filterCount", { label: common("all"), count: mealMatched.length })}
+          onClick={() => setMethodFilter("all")}
+        />
+        {COOK_METHODS.map((method) => (
+          <FilterChip
+            key={method}
+            active={methodFilter === method}
+            label={
+              loading
+                ? cookMethods(method)
+                : t("filterCount", { label: cookMethods(method), count: methodCounts[method] })
+            }
+            onClick={() => setMethodFilter(method)}
+          />
+        ))}
       </div>
+      {loading ? <p className={mutedText}>{common("loading")}</p> : null}
+      {!loading && recipes.length === 0 ? <EmptyState>{t("emptyLibrary")}</EmptyState> : null}
+      {!loading && recipes.length > 0 && visible.length === 0 ? (
+        <EmptyState>{searching ? t("noResults") : methodFilter !== "all" ? t("emptyCook") : t("empty")}</EmptyState>
+      ) : null}
+      {!loading && visible.length > 0 && filter === "all" ? (
+        <div className="grid gap-6">
+          {grouped.map((group) => (
+            <section key={group.meal}>
+              <SectionLabel>{t("groupTitle", { meal: meals(group.meal), count: group.items.length })}</SectionLabel>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">{recipeCards(group.items)}</div>
+            </section>
+          ))}
+        </div>
+      ) : null}
+      {!loading && visible.length > 0 && filter !== "all" ? (
+        <div className="grid gap-2 sm:grid-cols-2">{recipeCards(visible)}</div>
+      ) : null}
       {viewing ? (
         <Modal
           title={viewing.nombre}
@@ -553,7 +733,7 @@ export function RecetasView() {
                 type="button"
                 className={`${buttonPrimary} w-full`}
                 disabled={working}
-                onClick={() => addToShopping(viewing)}
+                onClick={() => void openShoppingPick(viewing)}
               >
                 {t("addToShopping")}
               </button>
@@ -594,6 +774,9 @@ export function RecetasView() {
           <div className="space-y-5">
             <p className={eyebrowClass}>
               {meals(viewing.tipo_comida)} · {viewing.tiempo_min} {common("minutes")}
+              {viewing.metodos_coccion.length > 0
+                ? ` · ${formatCookMethods(viewing.metodos_coccion, cookMethods)}`
+                : ""}
               {sharedIds.has(viewing.id) ? ` · ${t("sharedBadge")}` : ""}
             </p>
             <RecipeHero
@@ -635,6 +818,87 @@ export function RecetasView() {
           </div>
         </Modal>
       ) : null}
+      {shoppingPick ? (
+        <Modal
+          title={t("shoppingPickTitle")}
+          onClose={() => {
+            setShoppingPick(null);
+            setError("");
+          }}
+          footer={
+            <div className="grid gap-2">
+              <button
+                type="button"
+                className={`${buttonPrimary} w-full`}
+                disabled={working}
+                onClick={() => void confirmShoppingPick()}
+              >
+                {t("shoppingPickConfirm")}
+              </button>
+              <button
+                type="button"
+                className={`${buttonSecondary} w-full`}
+                disabled={working}
+                onClick={() => {
+                  setShoppingPick(null);
+                  setError("");
+                }}
+              >
+                {common("cancel")}
+              </button>
+            </div>
+          }
+        >
+          <div className="space-y-3">
+            <p className="text-sm text-muted">{t("shoppingPickHint")}</p>
+            <ul className="overflow-hidden rounded-2xl border border-line bg-background">
+              {shoppingPick.map((item) => (
+                <li key={item.key} className="border-t border-line first:border-t-0">
+                  <label className="flex cursor-pointer items-start gap-3 px-3 py-3">
+                    <input
+                      type="checkbox"
+                      className="mt-1 h-5 w-5 accent-lime"
+                      checked={item.selected}
+                      onChange={() =>
+                        setShoppingPick((current) =>
+                          current
+                            ? current.map((entry) =>
+                                entry.key === item.key ? { ...entry, selected: !entry.selected } : entry,
+                              )
+                            : current,
+                        )
+                      }
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-start justify-between gap-3">
+                        <span className="break-words font-semibold">{item.nombre}</span>
+                        <span className="shrink-0 font-display text-2xl font-bold leading-none text-kcal">
+                          {formatNumber(item.cantidad, locale, 0)}
+                          <span className="ml-1 text-sm font-semibold text-muted">{units(item.unidad)}</span>
+                        </span>
+                      </span>
+                      {item.listed ? (
+                        <span className="mt-1 block text-sm text-muted">
+                          {t("shoppingOnList", {
+                            amount: formatNumber(
+                              item.listed.cantidad,
+                              locale,
+                              Number.isInteger(item.listed.cantidad) ? 0 : 1,
+                            ),
+                            unit: units(item.listed.unidad),
+                          })}{" "}
+                          {t("shoppingAddMore")}
+                        </span>
+                      ) : null}
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            {error ? <p className={errorText}>{error}</p> : null}
+          </div>
+        </Modal>
+      ) : null}
       {aiOpen ? (
         <RecipeAiModal
           products={products}
@@ -645,6 +909,7 @@ export function RecetasView() {
             setDraft({
               nombre: recipe.nombre,
               tipo_comida: recipe.tipo_comida,
+              metodos_coccion: recipe.metodos_coccion,
               tiempo_min: String(recipe.tiempo_min),
               ingredientes: recipe.ingredientes.map((ingredient) => ({
                 producto_id: ingredient.producto_id ?? "",
@@ -706,6 +971,11 @@ export function RecetasView() {
                 />
               </Field>
             </div>
+            <CookMethodPicker
+              label={t("cookMethods")}
+              value={draft.metodos_coccion}
+              onChange={(metodos_coccion) => setDraft({ ...draft, metodos_coccion })}
+            />
             <h3 className="font-medium">{t("ingredients")}</h3>
             {draft.ingredientes.map((ingredient, index) => (
               <div key={`draft-ingredient-${index}`} className="grid gap-2 rounded-2xl border border-line bg-background p-3">

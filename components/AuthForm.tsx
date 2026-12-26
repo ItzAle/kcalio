@@ -12,7 +12,7 @@ const initialState: AuthFormState = { error: "", info: "" };
 function SubmitButton({ label, pendingLabel }: { label: string; pendingLabel: string }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className={buttonPrimary} disabled={pending} aria-busy={pending}>
+    <button type="submit" className={`${buttonPrimary} w-full`} disabled={pending} aria-busy={pending}>
       {pending ? pendingLabel : label}
     </button>
   );
@@ -28,7 +28,7 @@ export function AuthForm() {
     <form action={formAction} className={`${cardClass} mx-auto flex w-full max-w-md flex-col gap-4`}>
       <input type="hidden" name="locale" value={locale} />
       <p className="font-display text-sm font-bold uppercase tracking-[0.18em] text-lime">{common("appName")}</p>
-      <h1 className="font-display text-4xl font-bold leading-none">{t("loginTitle")}</h1>
+      <h1 className="break-words font-display text-3xl font-bold leading-tight sm:text-4xl sm:leading-none">{t("loginTitle")}</h1>
       <label className="text-base">
         <span className="mb-1.5 block text-sm font-semibold">{t("email")}</span>
         <input

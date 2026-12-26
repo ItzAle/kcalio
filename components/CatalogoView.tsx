@@ -166,7 +166,7 @@ export function CatalogoView() {
         title={t("title")}
         subtitle={t("subtitle")}
         action={
-          <button type="button" className={buttonPrimary} onClick={openCreate}>
+          <button type="button" className={`${buttonPrimary} w-full sm:w-auto`} onClick={openCreate}>
             {t("addFood")}
           </button>
         }
@@ -201,7 +201,7 @@ export function CatalogoView() {
         {visible.map((item) => (
           <article key={item.id} className={cardClass}>
             <p className={eyebrowClass}>{categories(item.categoria)}</p>
-            <h2 className="mt-2 font-display text-3xl font-bold leading-none">{item.nombre}</h2>
+            <h2 className="mt-2 break-words font-display text-3xl font-bold leading-tight">{item.nombre}</h2>
             {item.notas ? <p className="mt-2 text-sm text-muted">{item.notas}</p> : null}
             <div className="mt-3">
               <MacroLine

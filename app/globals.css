@@ -63,10 +63,34 @@
   --shadow-card: var(--shadow);
 }
 
+html {
+  max-width: 100%;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: pan-x pan-y;
+}
+
 body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans), sans-serif;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+  overflow-wrap: break-word;
+  touch-action: pan-x pan-y;
+}
+
+img,
+video {
+  max-width: 100%;
+}
+
+input,
+select,
+textarea {
+  font-size: 16px;
 }
 
 @keyframes rise {
@@ -165,11 +189,15 @@ body {
   position: absolute;
   top: 0.35rem;
   bottom: calc(0.35rem + env(safe-area-inset-bottom));
-  left: calc(var(--nav-index) * (100% / 6) + 0.25rem);
-  width: calc(100% / 6 - 0.5rem);
+  left: calc(var(--nav-index) * (100% / 5) + 0.25rem);
+  width: calc(100% / 5 - 0.5rem);
   border-radius: 1rem;
   background: var(--lime);
   transition: left 0.28s ease;
+}
+
+.generate-pulse {
+  animation: rise 0.45s ease both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -177,7 +205,8 @@ body {
   .bar-fill,
   .landing-float,
   .landing-pulse,
-  .landing-bar {
+  .landing-bar,
+  .generate-pulse {
     animation: none;
   }
 

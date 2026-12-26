@@ -2,8 +2,10 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
+import { GeneratePulse } from "@/components/GeneratePulse";
 import {
   CategorySelect,
+  CookMethodPicker,
   Field,
   MealSelect,
   Modal,
@@ -261,6 +263,7 @@ export function VideoIngestModal({ onClose }: { onClose: () => void }) {
         user_id: userId,
         nombre: result.recipe.nombre.trim(),
         tipo_comida: result.recipe.tipo_comida,
+        metodos_coccion: result.recipe.metodos_coccion,
         tiempo_min: result.recipe.tiempo_min,
         ingredientes: result.recipe.ingredientes.map((ingredient) => ({
           ...ingredient,
@@ -271,7 +274,7 @@ export function VideoIngestModal({ onClose }: { onClose: () => void }) {
       });
       if (recipeError) {
         setSaving(false);
-        setError(common("error"));
+        setError(recipeError.message.includes("metodos_coccion") ? recipes("missingCookSchema") : common("error"));
         return;
       }
     }
@@ -323,7 +326,7 @@ export function VideoIngestModal({ onClose }: { onClose: () => void }) {
               if (file) startUpload(file);
             }}
           >
-            <p className="font-display text-3xl font-bold leading-none">{t("drop")}</p>
+            <p className="break-words font-display text-2xl font-bold leading-tight sm:text-3xl">{t("drop")}</p>
             <p className="mx-auto mt-3 max-w-md text-base text-muted">{t("hint")}</p>
             <button type="button" className={`${buttonPrimary} mt-4`} onClick={() => inputRef.current?.click()}>
               {t("browse")}
@@ -372,7 +375,9 @@ export function VideoIngestModal({ onClose }: { onClose: () => void }) {
 
       {phase === "upload" ? (
         <div className="space-y-3">
-          <p className="text-sm">{linkMode ? t("analyzingLink") : progress < 100 ? t("uploading") : t("analyzing")}</p>
+          <GeneratePulse
+            label={linkMode ? t("analyzingLink") : progress < 100 ? t("uploading") : t("analyzing")}
+          />
           <div className="h-2 overflow-hidden rounded-full bg-line">
             <div className="h-full rounded-full bg-lime transition-[width] duration-300" style={{ width: `${progress}%` }} />
           </div>
@@ -396,7 +401,7 @@ export function VideoIngestModal({ onClose }: { onClose: () => void }) {
               role="tab"
               aria-selected={tab === "recipe"}
               disabled={!result.recipe}
-              className={`h-11 flex-1 rounded-xl text-sm font-semibold ${tab === "recipe" ? "bg-lime text-lime-ink" : "text-muted"}`}
+              className={`min-h-11 flex-1 rounded-xl px-2 text-center text-sm font-semibold leading-tight ${tab === "recipe" ? "bg-lime text-lime-ink" : "text-muted"}`}
               onClick={() => setTab("recipe")}
             >
               {t("recipe")}
@@ -405,7 +410,7 @@ export function VideoIngestModal({ onClose }: { onClose: () => void }) {
               type="button"
               role="tab"
               aria-selected={tab === "ingredients"}
-              className={`h-11 flex-1 rounded-xl text-sm font-semibold ${tab === "ingredients" ? "bg-lime text-lime-ink" : "text-muted"}`}
+              className={`min-h-11 flex-1 rounded-xl px-2 text-center text-sm font-semibold leading-tight ${tab === "ingredients" ? "bg-lime text-lime-ink" : "text-muted"}`}
               onClick={() => setTab("ingredients")}
             >
               {t("ingredients")}
@@ -626,6 +631,11 @@ function RecipeReview({
           />
         </Field>
       </div>
+      <CookMethodPicker
+        label={recipes("cookMethods")}
+        value={recipe.metodos_coccion}
+        onChange={(metodos_coccion) => onRecipe({ metodos_coccion })}
+      />
       <h5 className="text-sm font-medium">{recipes("steps")}</h5>
       {recipe.preparacion.map((step, index) => (
         <Field key={`step-${index}`} label={recipes("stepLabel", { number: index + 1 })}>
