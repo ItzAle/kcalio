@@ -81,11 +81,12 @@ async function fillMealRecipes(
         user_id: userId,
         nombre: recipe.nombre,
         tipo_comida: meal,
+        metodos_coccion: recipe.metodos_coccion,
         tiempo_min: recipe.tiempo_min,
         ingredientes: linked,
         preparacion: recipe.preparacion,
       })
-      .select("id, user_id, nombre, tipo_comida, tiempo_min, ingredientes, preparacion, created_at")
+      .select("id, user_id, nombre, tipo_comida, metodos_coccion, tiempo_min, ingredientes, preparacion, created_at")
       .single();
     if (error) {
       if (schemaError(error.message)) {
@@ -132,7 +133,7 @@ export async function POST(request: Request) {
   const [recipesResult, productsResult] = await Promise.all([
     supabase
       .from("recetas")
-      .select("id, user_id, nombre, tipo_comida, tiempo_min, ingredientes, preparacion, created_at")
+      .select("id, user_id, nombre, tipo_comida, metodos_coccion, tiempo_min, ingredientes, preparacion, created_at")
       .order("created_at", { ascending: false }),
     supabase.from("productos").select("*").order("nombre"),
   ]);

@@ -1,5 +1,5 @@
 import { NutritionError, scaleIngredients } from "@/lib/nutrition";
-import { asHttpUrl, parseIngredients } from "@/lib/parse";
+import { asHttpUrl, parseCookMethods, parseIngredients } from "@/lib/parse";
 import {
   MEAL_TYPES,
   mealsFromDistribution,
@@ -72,6 +72,7 @@ export function recipesFromRows(value: unknown) {
         user_id: typeof record.user_id === "string" ? record.user_id : "",
         nombre,
         tipo_comida: tipo as MealType,
+        metodos_coccion: parseCookMethods(record.metodos_coccion),
         tiempo_min: Number(record.tiempo_min) || 0,
         ingredientes,
         preparacion: steps,

@@ -1,11 +1,21 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Apple, Coffee, Cookie, Moon, Utensils, X, type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatNumber } from "@/lib/format";
-import { CATEGORIES, MEAL_TYPES, UNITS, type Category, type MealType, type Unit } from "@/lib/types";
+import {
+  CATEGORIES,
+  COOK_METHODS,
+  MEAL_TYPES,
+  UNITS,
+  toggleCookMethod,
+  type Category,
+  type CookMethod,
+  type MealType,
+  type Unit,
+} from "@/lib/types";
 
 export const inputClass =
   "h-12 w-full min-w-0 rounded-2xl border border-line bg-background px-3 text-base text-ink outline-none transition focus:border-lime focus:ring-2 focus:ring-lime/40";
@@ -189,21 +199,32 @@ export function IngredientSheet({ items }: { items: { name: string; grams: numbe
   );
 }
 
+const MEAL_ICONS: Record<MealType, LucideIcon> = {
+  desayuno: Coffee,
+  almuerzo: Apple,
+  comida: Utensils,
+  merienda: Cookie,
+  cena: Moon,
+};
+
 export function QuickCard({
   title,
   kicker,
   kcal,
   image,
+  mealType,
   onClick,
 }: {
   title: string;
   kicker: string;
   kcal: number;
   image: string | null;
+  mealType: MealType;
   onClick: () => void;
 }) {
   const t = useTranslations("common");
   const locale = useLocale();
+  const MealIcon = MEAL_ICONS[mealType];
   return (
     <button
       type="button"
@@ -214,10 +235,10 @@ export function QuickCard({
         <img src={image} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
       ) : (
         <span
-          className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-background font-display text-3xl font-bold text-lime"
+          className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-background text-lime"
           aria-hidden
         >
-          {title.slice(0, 1).toLocaleUpperCase(locale)}
+          <MealIcon className="h-8 w-8" />
         </span>
       )}
       <span className="min-w-0 flex-1">
@@ -270,6 +291,40 @@ export function CategorySelect({
         ))}
       </select>
     </Field>
+  );
+}
+
+export function formatCookMethods(
+  methods: readonly CookMethod[],
+  label: (method: CookMethod) => string,
+) {
+  return methods.map((method) => label(method)).join(" · ");
+}
+
+export function CookMethodPicker({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: CookMethod[];
+  onChange: (value: CookMethod[]) => void;
+}) {
+  const t = useTranslations("cookMethods");
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-sm font-semibold text-ink">{label}</span>
+      <div className="flex flex-wrap gap-2">
+        {COOK_METHODS.map((method) => (
+          <FilterChip
+            key={method}
+            active={value.includes(method)}
+            label={t(method)}
+            onClick={() => onChange(toggleCookMethod(value, method))}
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 

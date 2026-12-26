@@ -30,7 +30,7 @@ import {
   type VoteRow,
 } from "@/lib/social";
 import { createClient } from "@/lib/supabase/client";
-import { CATEGORIES, MEAL_TYPES, type Category, type MealType } from "@/lib/types";
+import { CATEGORIES, COOK_METHODS, MEAL_TYPES, type Category, type CookMethod, type MealType } from "@/lib/types";
 
 type GlobalIngredient = {
   id: string;
@@ -142,6 +142,8 @@ export function ComunidadView() {
   const common = useTranslations("common");
   const auth = useTranslations("auth");
   const meals = useTranslations("meals");
+  const cookMethods = useTranslations("cookMethods");
+  const recipesT = useTranslations("recipes");
   const categories = useTranslations("categories");
   const video = useTranslations("video");
   const locale = useLocale();
@@ -154,6 +156,7 @@ export function ComunidadView() {
   const [query, setQuery] = useState("");
   const [panel, setPanel] = useState<"recipes" | "ingredients">("recipes");
   const [filter, setFilter] = useState<MealType | "all">("all");
+  const [methodFilter, setMethodFilter] = useState<CookMethod | "all">("all");
   const [sort, setSort] = useState<"recent" | "month">("recent");
   const [scope, setScope] = useState<"all" | "following">("all");
   const [open, setOpen] = useState<CommunityRecipe | null>(null);
@@ -177,9 +180,11 @@ export function ComunidadView() {
     if (recipeResult.error || ingredientResult.error) {
       const message = recipeResult.error?.message ?? ingredientResult.error?.message ?? "";
       setError(
-        message.includes("recetas_globales") || message.includes("ingredientes_globales")
-          ? video("missingTable")
-          : common("error"),
+        message.includes("metodos_coccion")
+          ? recipesT("missingCookSchema")
+          : message.includes("recetas_globales") || message.includes("ingredientes_globales")
+            ? video("missingTable")
+            : common("error"),
       );
       setLoading(false);
       return;
@@ -207,7 +212,7 @@ export function ComunidadView() {
       setError("");
     }
     setLoading(false);
-  }, [common, t, video]);
+  }, [common, recipesT, t, video]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -232,12 +237,13 @@ export function ComunidadView() {
   const visibleRecipes = uniqueRecipes
     .filter((recipe) => {
       const matchesMeal = filter === "all" || recipe.tipo_comida === filter;
+      const matchesMethod = methodFilter === "all" || recipe.metodos_coccion.includes(methodFilter);
       const matchesQuery =
         !needle ||
         recipe.nombre.toLowerCase().includes(needle) ||
         recipe.ingredientes.some((ingredient) => ingredient.nombre.toLowerCase().includes(needle));
       const matchesScope = scope === "all" || followed.has(recipe.user_id);
-      return matchesMeal && matchesQuery && matchesScope;
+      return matchesMeal && matchesMethod && matchesQuery && matchesScope;
     })
     .sort((a, b) => {
       if (sort === "month") {
@@ -339,9 +345,30 @@ export function ComunidadView() {
               <FilterChip key={meal} active={filter === meal} label={meals(meal)} onClick={() => setFilter(meal)} />
             ))}
           </div>
+          <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
+            <FilterChip
+              active={methodFilter === "all"}
+              label={common("all")}
+              onClick={() => setMethodFilter("all")}
+            />
+            {COOK_METHODS.map((method) => (
+              <FilterChip
+                key={method}
+                active={methodFilter === method}
+                label={cookMethods(method)}
+                onClick={() => setMethodFilter(method)}
+              />
+            ))}
+          </div>
           {loading ? <p className={mutedText}>{common("loading")}</p> : null}
           {!loading && visibleRecipes.length === 0 ? (
-            <EmptyState>{scope === "following" ? t("followingEmpty") : t("empty")}</EmptyState>
+            <EmptyState>
+              {scope === "following"
+                ? t("followingEmpty")
+                : methodFilter !== "all"
+                  ? t("emptyCook")
+                  : t("empty")}
+            </EmptyState>
           ) : null}
           <div className="grid gap-2 sm:grid-cols-2">
             {visibleRecipes.map((recipe) => (

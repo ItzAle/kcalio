@@ -6,7 +6,7 @@ import { DashboardView } from "@/components/DashboardView";
 import { LandingView } from "@/components/LandingView";
 import { PageFallback } from "@/components/PageFallback";
 import { getOptionalUser } from "@/lib/auth";
-import { requestToday } from "@/lib/dates";
+import { requestChristmasSeason, requestToday } from "@/lib/dates";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -30,5 +30,6 @@ async function HomeScreen() {
   const user = await getOptionalUser();
   if (!user) return <LandingView />;
   const fecha = await requestToday();
-  return <DashboardView fecha={fecha} />;
+  const christmasOpen = await requestChristmasSeason();
+  return <DashboardView fecha={fecha} christmasOpen={christmasOpen} />;
 }

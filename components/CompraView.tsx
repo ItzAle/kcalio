@@ -1,8 +1,9 @@
 "use client";
 
-import { Check, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Check, Pencil, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { PricePickerModal, supermarketLabel } from "@/components/PricePickerModal";
 import {
   CategorySelect,
   EmptyState,
@@ -20,7 +21,7 @@ import {
   mutedText,
 } from "@/components/ui";
 import { DATA_EVENT, notifyDataChanged } from "@/lib/events";
-import { formatNumber } from "@/lib/format";
+import { formatEuro, formatNumber } from "@/lib/format";
 import { parseLista } from "@/lib/parse";
 import { createClient } from "@/lib/supabase/client";
 import { CATEGORIES, UNITS, type Category, type ListaCompraItem, type Unit } from "@/lib/types";
@@ -56,6 +57,7 @@ export function CompraView() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftQty, setDraftQty] = useState("");
   const [draftUnit, setDraftUnit] = useState<Unit>("ud");
+  const [priceItem, setPriceItem] = useState<ListaCompraItem | null>(null);
 
   const load = useCallback(async () => {
     const supabase = createClient();
@@ -88,6 +90,13 @@ export function CompraView() {
   const pendingCount = items.filter((item) => !item.comprado).length;
   const boughtCount = items.filter((item) => item.comprado).length;
   const progress = items.length === 0 ? 0 : boughtCount / items.length;
+  const pricedItems = items.filter((item) => item.precio_estimado !== null);
+  const estimatedTotal = pricedItems.reduce((sum, item) => sum + (item.precio_estimado ?? 0), 0);
+  const estimatedByStore = pricedItems.reduce<Record<string, number>>((groups, item) => {
+    const key = item.supermercado_elegido || "manual";
+    groups[key] = (groups[key] ?? 0) + (item.precio_estimado ?? 0);
+    return groups;
+  }, {});
   const normalizedQuery = query.trim().toLocaleLowerCase(locale);
 
   const visibleItems = useMemo(
@@ -215,6 +224,83 @@ export function CompraView() {
     setDraftUnit(item.unidad);
   }
 
+  function schemaError(message: string) {
+    const lower = message.toLowerCase();
+    return (
+      lower.includes("supermercado_elegido") ||
+      lower.includes("producto_elegido") ||
+      lower.includes("precio_estimado") ||
+      lower.includes("imagen_producto") ||
+      lower.includes("schema") ||
+      lower.includes("column")
+    );
+  }
+
+  async function savePrice(
+    item: ListaCompraItem,
+    product: { supermarket: string; productName: string; price: number; imageUrl: string | null },
+  ) {
+    const supabase = createClient();
+    const { error: updateError } = await supabase
+      .from("lista_compra")
+      .update({
+        supermercado_elegido: product.supermarket,
+        producto_elegido: product.productName,
+        precio_estimado: product.price,
+        imagen_producto: product.imageUrl,
+      })
+      .eq("id", item.id);
+    if (updateError) {
+      setError(schemaError(updateError.message) ? t("schemaPrices") : common("error"));
+      throw new Error(updateError.message);
+    }
+    setItems((current) =>
+      current.map((entry) =>
+        entry.id === item.id
+          ? {
+              ...entry,
+              supermercado_elegido: product.supermarket,
+              producto_elegido: product.productName,
+              precio_estimado: product.price,
+              imagen_producto: product.imageUrl,
+            }
+          : entry,
+      ),
+    );
+    setStatus(t("saved"));
+  }
+
+  async function clearPrice(item: ListaCompraItem) {
+    const supabase = createClient();
+    const { error: updateError } = await supabase
+      .from("lista_compra")
+      .update({
+        supermercado_elegido: null,
+        producto_elegido: null,
+        precio_estimado: null,
+        imagen_producto: null,
+      })
+      .eq("id", item.id);
+    if (updateError) {
+      setError(schemaError(updateError.message) ? t("schemaPrices") : common("error"));
+      return;
+    }
+    setItems((current) =>
+      current.map((entry) =>
+        entry.id === item.id
+          ? {
+              ...entry,
+              supermercado_elegido: null,
+              producto_elegido: null,
+              precio_estimado: null,
+              imagen_producto: null,
+            }
+          : entry,
+      ),
+    );
+    setStatus(t("saved"));
+  }
+
   function renderRow(item: ListaCompraItem) {
     const editing = editingId === item.id;
     return (
@@ -244,8 +330,43 @@ export function CompraView() {
                 <span className="ml-1 text-sm font-semibold text-muted">{units(item.unidad)}</span>
               </p>
             )}
+            {item.precio_estimado !== null ? (
+              <div className="mt-2 flex items-start gap-2">
+                {item.imagen_producto ? (
+                  <img src={item.imagen_producto} alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover" />
+                ) : null}
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-ink">{formatEuro(item.precio_estimado, locale)}</p>
+                  <p className="break-words text-xs text-muted">
+                    {t("chosenProduct", {
+                      product: item.producto_elegido || item.nombre,
+                      supermarket: supermarketLabel(
+                        item.supermercado_elegido || "manual",
+                        t("manualPrice"),
+                        (key) => (t.has(`stores.${key}`) ? t(`stores.${key}`) : ""),
+                      ),
+                    })}
+                  </p>
+                  <button
+                    type="button"
+                    className="mt-1 text-xs font-semibold text-muted underline-offset-2 hover:underline"
+                    onClick={() => void clearPrice(item)}
+                  >
+                    {t("clearPrice")}
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
           <div className="flex shrink-0 gap-1">
+            <button
+              type="button"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-line bg-background text-ink transition active:scale-[0.98]"
+              aria-label={t("seePrices")}
+              onClick={() => setPriceItem(item)}
+            >
+              <Tag className="h-4 w-4" aria-hidden />
+            </button>
             <button
               type="button"
               className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-line bg-background text-ink transition active:scale-[0.98]"
@@ -351,6 +472,31 @@ export function CompraView() {
         </section>
       ) : null}
 
+      {!loading && pricedItems.length > 0 ? (
+        <section className={`${cardClass} mb-4`}>
+          <p className="text-sm font-semibold text-muted">{t("estimatedTotal")}</p>
+          <p className="mt-1 font-display text-4xl font-bold leading-none text-kcal">
+            {formatEuro(estimatedTotal, locale)}
+          </p>
+          <p className="mt-2 text-sm text-muted">{t("estimatedHint")}</p>
+          <p className="mt-1 text-sm font-semibold text-muted">
+            {t("estimatedCount", { count: pricedItems.length })}
+          </p>
+          <ul className="mt-3 space-y-1">
+            {Object.entries(estimatedByStore).map(([store, amount]) => (
+              <li key={store} className="flex items-center justify-between gap-3 text-sm">
+                <span className="font-semibold">
+                  {supermarketLabel(store, t("manualPrice"), (key) =>
+                    t.has(`stores.${key}`) ? t(`stores.${key}`) : "",
+                  )}
+                </span>
+                <span>{formatEuro(amount, locale)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {!loading ? (
         <div className="mb-4 flex flex-col gap-3">
           {items.length > 0 ? (
@@ -444,6 +590,14 @@ export function CompraView() {
           </h2>
           <ul className="space-y-2">{visibleBought.map(renderRow)}</ul>
         </section>
+      ) : null}
+
+      {priceItem ? (
+        <PricePickerModal
+          item={priceItem}
+          onClose={() => setPriceItem(null)}
+          onSelect={(product) => savePrice(priceItem, product)}
+        />
       ) : null}
     </div>
   );

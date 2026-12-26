@@ -16,10 +16,10 @@ import {
   mutedText,
 } from "@/components/ui";
 import { normalizeName } from "@/lib/ingest";
-import { asNumber, asRecord, asString } from "@/lib/parse";
+import { asNumber, asRecord, asString, parseCookMethods } from "@/lib/parse";
 import type { BriefIngredient } from "@/lib/recipe-ai";
 import { createClient } from "@/lib/supabase/client";
-import { MEAL_TYPES, isLocale, type Ingredient, type MealType, type Producto, type Receta } from "@/lib/types";
+import { MEAL_TYPES, isLocale, type CookMethod, type Ingredient, type MealType, type Producto, type Receta } from "@/lib/types";
 
 type Source = "routine" | "pantry" | "community" | "custom" | "suggested";
 
@@ -37,6 +37,7 @@ type Choice = {
 type CreatedRecipe = {
   nombre: string;
   tipo_comida: MealType;
+  metodos_coccion: CookMethod[];
   tiempo_min: number;
   ingredientes: Ingredient[];
   preparacion: string[];
@@ -144,6 +145,7 @@ function readCreated(value: unknown): CreatedRecipe | null {
   return {
     nombre,
     tipo_comida: tipo as MealType,
+    metodos_coccion: parseCookMethods(recipe.metodos_coccion),
     tiempo_min: Math.max(0, Math.round(asNumber(recipe.tiempo_min))),
     ingredientes,
     preparacion,

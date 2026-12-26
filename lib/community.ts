@@ -30,6 +30,7 @@ export async function shareRecipe(
   const payload = {
     nombre: recipe.nombre.trim(),
     tipo_comida: recipe.tipo_comida,
+    metodos_coccion: recipe.metodos_coccion,
     tiempo_min: recipe.tiempo_min,
     ingredientes: recipe.ingredientes,
     preparacion: recipe.preparacion.map((step) => step.trim()).filter(Boolean),

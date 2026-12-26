@@ -9,6 +9,7 @@ import {
   SectionLabel,
   StepSheet,
   eyebrowClass,
+  formatCookMethods,
 } from "@/components/ui";
 import { formatDateTime, formatNumber, formatRelativeTime } from "@/lib/format";
 import { Link } from "@/i18n/navigation";
@@ -37,8 +38,10 @@ export function CommunityRecipeCard({
   const t = useTranslations("community");
   const common = useTranslations("common");
   const meals = useTranslations("meals");
+  const cookMethods = useTranslations("cookMethods");
   const locale = useLocale();
   const totals = recipeTotals(recipe.ingredientes);
+  const methods = formatCookMethods(recipe.metodos_coccion, cookMethods);
   const published = formatRelativeTime(recipe.created_at, locale, t("justNow"));
   const publishedFull = formatDateTime(recipe.created_at, locale);
 
@@ -58,6 +61,7 @@ export function CommunityRecipeCard({
         <span className="min-w-0 flex-1">
           <span className={`${eyebrowClass} block truncate`}>
             {meals(recipe.tipo_comida)} · {recipe.tiempo_min} {common("minutes")}
+            {methods ? ` · ${methods}` : ""}
           </span>
           <span className="mt-1 line-clamp-2 break-words font-display text-2xl font-bold leading-tight">{recipe.nombre}</span>
           <span className="mt-1 block text-sm font-semibold text-kcal">
@@ -121,6 +125,7 @@ export function CommunityRecipeModal({
   const t = useTranslations("community");
   const common = useTranslations("common");
   const meals = useTranslations("meals");
+  const cookMethods = useTranslations("cookMethods");
   const recipesT = useTranslations("recipes");
   const video = useTranslations("video");
   const locale = useLocale();
@@ -133,6 +138,9 @@ export function CommunityRecipeModal({
       <div className="space-y-5">
         <p className={eyebrowClass}>
           {meals(recipe.tipo_comida)} · {recipe.tiempo_min} {common("minutes")}
+          {recipe.metodos_coccion.length > 0
+            ? ` · ${formatCookMethods(recipe.metodos_coccion, cookMethods)}`
+            : ""}
         </p>
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">

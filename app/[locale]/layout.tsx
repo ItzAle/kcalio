@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { routing } from "@/i18n/routing";
 import { getOptionalUser } from "@/lib/auth";
+import { requestChristmasSeason } from "@/lib/dates";
 
 import "../globals.css";
 
@@ -67,5 +68,10 @@ export default async function LocaleLayout({
 
 async function ShellWithSession({ children }: { children: React.ReactNode }) {
   const user = await getOptionalUser();
-  return <AppShell signedIn={Boolean(user)}>{children}</AppShell>;
+  const christmasOpen = await requestChristmasSeason();
+  return (
+    <AppShell signedIn={Boolean(user)} christmasOpen={christmasOpen}>
+      {children}
+    </AppShell>
+  );
 }

@@ -20,6 +20,18 @@ export type Category = (typeof CATEGORIES)[number];
 export const MEAL_TYPES = ["desayuno", "almuerzo", "comida", "merienda", "cena"] as const;
 export type MealType = (typeof MEAL_TYPES)[number];
 
+export const COOK_METHODS = [
+  "horno",
+  "sarten",
+  "air_fryer",
+  "olla",
+  "microondas",
+  "plancha",
+  "vapor",
+  "sin_coccion",
+] as const;
+export type CookMethod = (typeof COOK_METHODS)[number];
+
 export const MEAL_COUNTS = [3, 4, 5] as const;
 export type MealCount = (typeof MEAL_COUNTS)[number];
 
@@ -119,6 +131,10 @@ export type ListaCompraItem = {
   notas: string | null;
   created_at: string;
   nombre: string;
+  supermercado_elegido: string | null;
+  producto_elegido: string | null;
+  precio_estimado: number | null;
+  imagen_producto: string | null;
 };
 
 export type Receta = {
@@ -126,6 +142,7 @@ export type Receta = {
   user_id: string;
   nombre: string;
   tipo_comida: MealType;
+  metodos_coccion: CookMethod[];
   tiempo_min: number;
   ingredientes: Ingredient[];
   preparacion: string[];
@@ -221,6 +238,21 @@ export function isCategory(value: string): value is Category {
 
 export function isMealType(value: string): value is MealType {
   return MEAL_TYPES.some((meal) => meal === value);
+}
+
+export function isCookMethod(value: string): value is CookMethod {
+  return COOK_METHODS.some((method) => method === value);
+}
+
+export function toggleCookMethod(current: readonly CookMethod[], method: CookMethod): CookMethod[] {
+  if (method === "sin_coccion") {
+    return current.includes("sin_coccion") ? [] : ["sin_coccion"];
+  }
+  const withoutNone = current.filter((item) => item !== "sin_coccion");
+  const selected = new Set<CookMethod>(withoutNone);
+  if (selected.has(method)) selected.delete(method);
+  else selected.add(method);
+  return COOK_METHODS.filter((item) => selected.has(item));
 }
 
 export function isMealCount(value: number): value is MealCount {

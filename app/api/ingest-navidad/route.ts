@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { generateStructuredJson, IngestFailure, type IngestPart } from "@/lib/gemini-ingest";
 import { navidadIngestPrompt, navidadIngestSchema, navidadJsonSchema } from "@/lib/gemini-navidad";
+import { isChristmasSeason } from "@/lib/dates";
 import { parseLocale } from "@/lib/ingest";
 import { ingestPublicLink } from "@/lib/link-ingest";
 import { LinkSourceError, publicHttpUrl } from "@/lib/link-source";
@@ -30,6 +31,10 @@ async function readDish(ai: GoogleGenAI, model: string, parts: IngestPart[]) {
 }
 
 export async function POST(request: Request) {
+  if (!isChristmasSeason(new Date())) {
+    return Response.json({ error: "unavailable" }, { status: 404 });
+  }
+
   const force = forceOllamaFallback();
   const apiKey = process.env.GEMINI_API_KEY;
   const model = process.env.GEMINI_MODEL;

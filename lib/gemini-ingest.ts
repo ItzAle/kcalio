@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type } from "@google/genai";
-import { CATEGORIES, MEAL_TYPES, UNITS, type Locale } from "@/lib/types";
+import { CATEGORIES, COOK_METHODS, MEAL_TYPES, UNITS, type Locale } from "@/lib/types";
 
 export type IngestPart =
   | { text: string }
@@ -53,6 +53,10 @@ export const ingestResponseSchema = {
       properties: {
         nombre: { type: Type.STRING },
         tipo_comida: { type: Type.STRING, enum: [...MEAL_TYPES] },
+        metodos_coccion: {
+          type: Type.ARRAY,
+          items: { type: Type.STRING, enum: [...COOK_METHODS] },
+        },
         tiempo_min: { type: Type.NUMBER },
         ingredientes: {
           type: Type.ARRAY,
@@ -78,17 +82,20 @@ export const ingestResponseSchema = {
         },
         preparacion: { type: Type.ARRAY, items: { type: Type.STRING } },
       },
-      required: ["nombre", "tipo_comida", "tiempo_min", "ingredientes", "preparacion"],
+      required: ["nombre", "tipo_comida", "metodos_coccion", "tiempo_min", "ingredientes", "preparacion"],
     },
   },
   required: ["kind", "products", "recipe"],
 };
+
+const COOK_METHOD_RULE = `Recipe metodos_coccion must be an array of every cooking method the recipe needs, using only: ${COOK_METHODS.join(", ")}. Include more than one when the recipe uses more than one. Use sin_coccion only when nothing is cooked, and never combine sin_coccion with another method.`;
 
 const RULES = [
   "Decide whether it shows a supermarket shop, a recipe being prepared, or both.",
   "kind must be compra, receta, or ambos.",
   `Product categoria must be one of: ${CATEGORIES.join(", ")}.`,
   `Recipe tipo_comida must be one of: ${MEAL_TYPES.join(", ")}.`,
+  COOK_METHOD_RULE,
   `Shopping unidad must be one of: ${UNITS.join(", ")}.`,
   "Estimate kcal, protein, carbohydrate, and fat per 100 g when the source does not state them. Use realistic average values for that food.",
   "gramos_base is the recipe amount in grams.",
@@ -156,6 +163,10 @@ export const ingestJsonSchema = {
       properties: {
         nombre: { type: "string" },
         tipo_comida: { type: "string", enum: [...MEAL_TYPES] },
+        metodos_coccion: {
+          type: "array",
+          items: { type: "string", enum: [...COOK_METHODS] },
+        },
         tiempo_min: { type: "number" },
         ingredientes: {
           type: "array",
@@ -181,7 +192,7 @@ export const ingestJsonSchema = {
         },
         preparacion: { type: "array", items: { type: "string" } },
       },
-      required: ["nombre", "tipo_comida", "tiempo_min", "ingredientes", "preparacion"],
+      required: ["nombre", "tipo_comida", "metodos_coccion", "tiempo_min", "ingredientes", "preparacion"],
     },
   },
   required: ["kind", "products", "recipe"],

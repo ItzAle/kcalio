@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { GeneratePulse } from "@/components/GeneratePulse";
 import {
   CategorySelect,
+  CookMethodPicker,
   Field,
   MealSelect,
   Modal,
@@ -262,6 +263,7 @@ export function VideoIngestModal({ onClose }: { onClose: () => void }) {
         user_id: userId,
         nombre: result.recipe.nombre.trim(),
         tipo_comida: result.recipe.tipo_comida,
+        metodos_coccion: result.recipe.metodos_coccion,
         tiempo_min: result.recipe.tiempo_min,
         ingredientes: result.recipe.ingredientes.map((ingredient) => ({
           ...ingredient,
@@ -272,7 +274,7 @@ export function VideoIngestModal({ onClose }: { onClose: () => void }) {
       });
       if (recipeError) {
         setSaving(false);
-        setError(common("error"));
+        setError(recipeError.message.includes("metodos_coccion") ? recipes("missingCookSchema") : common("error"));
         return;
       }
     }
@@ -629,6 +631,11 @@ function RecipeReview({
           />
         </Field>
       </div>
+      <CookMethodPicker
+        label={recipes("cookMethods")}
+        value={recipe.metodos_coccion}
+        onChange={(metodos_coccion) => onRecipe({ metodos_coccion })}
+      />
       <h5 className="text-sm font-medium">{recipes("steps")}</h5>
       {recipe.preparacion.map((step, index) => (
         <Field key={`step-${index}`} label={recipes("stepLabel", { number: index + 1 })}>

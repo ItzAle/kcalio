@@ -67,11 +67,17 @@ create table if not exists public.recetas (
   tipo_comida text not null check (
     tipo_comida in ('desayuno', 'almuerzo', 'comida', 'merienda', 'cena')
   ),
+  metodos_coccion text[] not null default '{}',
   tiempo_min integer not null default 0 check (tiempo_min >= 0),
   ingredientes jsonb not null default '[]'::jsonb,
   preparacion text[] not null default '{}',
   imagen_url text,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  check (
+    metodos_coccion <@ array[
+      'horno', 'sarten', 'air_fryer', 'olla', 'microondas', 'plancha', 'vapor', 'sin_coccion'
+    ]::text[]
+  )
 );
 
 create table if not exists public.planes_diarios (
@@ -147,13 +153,19 @@ create table if not exists public.recetas_globales (
   tipo_comida text not null check (
     tipo_comida in ('desayuno', 'almuerzo', 'comida', 'merienda', 'cena')
   ),
+  metodos_coccion text[] not null default '{}',
   tiempo_min integer not null default 0 check (tiempo_min >= 0),
   ingredientes jsonb not null default '[]'::jsonb,
   preparacion text[] not null default '{}',
   locale text not null check (locale in ('es', 'en')),
   imagen_url text,
   origen_receta_id uuid,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  check (
+    metodos_coccion <@ array[
+      'horno', 'sarten', 'air_fryer', 'olla', 'microondas', 'plancha', 'vapor', 'sin_coccion'
+    ]::text[]
+  )
 );
 
 create table if not exists public.ingredientes_globales (
@@ -818,3 +830,151 @@ alter table public.planes_diarios
   drop constraint if exists planes_diarios_user_id_fecha_key;
 
 create index if not exists planes_diarios_user_id_idx on public.planes_diarios (user_id);
+
+-- Comparador de precios: caché compartida y producto elegido en la lista.
+-- Vuelve a ejecutar este bloque si la base ya existía.
+
+create table if not exists public.cache_productos_super (
+  id uuid primary key default gen_random_uuid(),
+  consulta text not null,
+  supermercado text not null,
+  nombre_producto text not null,
+  precio numeric(10, 2) not null check (precio >= 0),
+  precio_unidad numeric(10, 4) check (precio_unidad is null or precio_unidad >= 0),
+  unidad text,
+  imagen_url text,
+  producto_url text,
+  fuente text not null check (
+    fuente in ('mercadona_direct', 'tracce', 'superfudis', 'open_prices')
+  ),
+  updated_at timestamptz not null default now(),
+  check (length(btrim(consulta)) > 0),
+  check (length(btrim(supermercado)) > 0),
+  check (length(btrim(nombre_producto)) > 0)
+);
+
+create index if not exists cache_productos_super_consulta_idx
+  on public.cache_productos_super (consulta, updated_at desc);
+
+create unique index if not exists cache_productos_super_unique_idx
+  on public.cache_productos_super (consulta, supermercado, nombre_producto, fuente);
+
+alter table public.cache_productos_super enable row level security;
+
+drop policy if exists cache_productos_super_read on public.cache_productos_super;
+create policy cache_productos_super_read
+on public.cache_productos_super
+for select
+to authenticated
+using (true);
+
+drop policy if exists cache_productos_super_insert on public.cache_productos_super;
+create policy cache_productos_super_insert
+on public.cache_productos_super
+for insert
+to authenticated
+with check (true);
+
+drop policy if exists cache_productos_super_update on public.cache_productos_super;
+create policy cache_productos_super_update
+on public.cache_productos_super
+for update
+to authenticated
+using (true)
+with check (true);
+
+drop policy if exists cache_productos_super_delete on public.cache_productos_super;
+create policy cache_productos_super_delete
+on public.cache_productos_super
+for delete
+to authenticated
+using (true);
+
+revoke all on table public.cache_productos_super from anon;
+grant select, insert, update, delete on table public.cache_productos_super to authenticated;
+
+alter table public.lista_compra add column if not exists supermercado_elegido text;
+alter table public.lista_compra add column if not exists producto_elegido text;
+alter table public.lista_compra add column if not exists precio_estimado numeric(10, 2);
+alter table public.lista_compra add column if not exists imagen_producto text;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'lista_compra_precio_estimado_check'
+  ) then
+    alter table public.lista_compra
+      add constraint lista_compra_precio_estimado_check
+      check (precio_estimado is null or precio_estimado >= 0);
+  end if;
+end $$;
+
+-- Alias de búsqueda del comparador: el diccionario crece cuando Gemini traduce un término.
+-- Vuelve a ejecutar este bloque si la base ya existía.
+
+create table if not exists public.alias_busqueda_super (
+  id uuid primary key default gen_random_uuid(),
+  consulta text not null,
+  alias text not null,
+  origen text not null check (origen in ('semilla', 'gemini')),
+  created_at timestamptz not null default now(),
+  check (length(btrim(consulta)) > 0),
+  check (length(btrim(alias)) > 0),
+  check (consulta <> alias)
+);
+
+create unique index if not exists alias_busqueda_super_unique_idx
+  on public.alias_busqueda_super (consulta, alias);
+
+create index if not exists alias_busqueda_super_consulta_idx
+  on public.alias_busqueda_super (consulta);
+
+alter table public.alias_busqueda_super enable row level security;
+
+drop policy if exists alias_busqueda_super_read on public.alias_busqueda_super;
+create policy alias_busqueda_super_read
+on public.alias_busqueda_super
+for select
+to authenticated
+using (true);
+
+drop policy if exists alias_busqueda_super_insert on public.alias_busqueda_super;
+create policy alias_busqueda_super_insert
+on public.alias_busqueda_super
+for insert
+to authenticated
+with check (true);
+
+drop policy if exists alias_busqueda_super_update on public.alias_busqueda_super;
+create policy alias_busqueda_super_update
+on public.alias_busqueda_super
+for update
+to authenticated
+using (true)
+with check (true);
+
+revoke all on table public.alias_busqueda_super from anon;
+grant select, insert, update on table public.alias_busqueda_super to authenticated;
+
+-- Métodos de cocción de cada receta. Vuelve a ejecutar este bloque si la base ya existía.
+
+alter table public.recetas add column if not exists metodos_coccion text[] not null default '{}';
+alter table public.recetas_globales add column if not exists metodos_coccion text[] not null default '{}';
+
+alter table public.recetas drop constraint if exists recetas_metodos_coccion_check;
+alter table public.recetas
+  add constraint recetas_metodos_coccion_check
+  check (
+    metodos_coccion <@ array[
+      'horno', 'sarten', 'air_fryer', 'olla', 'microondas', 'plancha', 'vapor', 'sin_coccion'
+    ]::text[]
+  );
+
+alter table public.recetas_globales drop constraint if exists recetas_globales_metodos_coccion_check;
+alter table public.recetas_globales
+  add constraint recetas_globales_metodos_coccion_check
+  check (
+    metodos_coccion <@ array[
+      'horno', 'sarten', 'air_fryer', 'olla', 'microondas', 'plancha', 'vapor', 'sin_coccion'
+    ]::text[]
+  );

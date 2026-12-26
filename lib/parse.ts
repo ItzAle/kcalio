@@ -1,10 +1,12 @@
 import {
   CATEGORIES,
+  COOK_METHODS,
   MEAL_TYPES,
   UNITS,
   type Category,
   type ComidaGuardada,
   type ComidasSeleccionadas,
+  type CookMethod,
   type DishType,
   type Ingredient,
   type ListaCompraItem,
@@ -19,6 +21,7 @@ import {
   type ShoppingOrigin,
   type Unit,
   isCategory,
+  isCookMethod,
   isDishType,
   isMealType,
   isShoppingOrigin,
@@ -55,6 +58,20 @@ export function asCategory(value: unknown): Category {
 export function asMealType(value: unknown): MealType {
   const text = asString(value);
   return isMealType(text) ? text : "comida";
+}
+
+export function parseCookMethods(value: unknown): CookMethod[] {
+  if (!Array.isArray(value)) return [];
+  const found = new Set<CookMethod>();
+  for (const item of value) {
+    const text = asString(item);
+    if (isCookMethod(text)) found.add(text);
+  }
+  const methods = COOK_METHODS.filter((method) => found.has(method));
+  if (methods.includes("sin_coccion") && methods.length > 1) {
+    return methods.filter((method) => method !== "sin_coccion");
+  }
+  return methods;
 }
 
 export function asDishType(value: unknown): DishType {
@@ -138,6 +155,14 @@ export function parseListaItem(value: unknown): ListaCompraItem | null {
   const joined = producto ? asString(producto.nombre) : "";
   const productoId = asString(record.producto_id);
   const notas = asString(record.notas);
+  const supermarket = asString(record.supermercado_elegido);
+  const chosenProduct = asString(record.producto_elegido);
+  const estimated = record.precio_estimado;
+  const estimatedPrice =
+    estimated === null || estimated === undefined || estimated === ""
+      ? null
+      : asNumber(estimated, Number.NaN);
+  const image = asHttpUrl(record.imagen_producto);
   return {
     id,
     user_id: userId,
@@ -150,6 +175,10 @@ export function parseListaItem(value: unknown): ListaCompraItem | null {
     notas: notas || null,
     created_at: asString(record.created_at),
     nombre: joined || custom || "—",
+    supermercado_elegido: supermarket || null,
+    producto_elegido: chosenProduct || null,
+    precio_estimado: estimatedPrice !== null && Number.isFinite(estimatedPrice) && estimatedPrice >= 0 ? estimatedPrice : null,
+    imagen_producto: image,
   };
 }
 
@@ -176,6 +205,7 @@ export function parseReceta(value: unknown): Receta | null {
     user_id: userId,
     nombre,
     tipo_comida: asMealType(record.tipo_comida),
+    metodos_coccion: parseCookMethods(record.metodos_coccion),
     tiempo_min: Math.max(0, Math.round(asNumber(record.tiempo_min))),
     ingredientes: parseIngredients(record.ingredientes),
     preparacion: steps,

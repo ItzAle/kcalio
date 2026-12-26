@@ -189,8 +189,8 @@ textarea {
   position: absolute;
   top: 0.35rem;
   bottom: calc(0.35rem + env(safe-area-inset-bottom));
-  left: calc(var(--nav-index) * (100% / 6) + 0.25rem);
-  width: calc(100% / 6 - 0.5rem);
+  left: calc(var(--nav-index) * (100% / 5) + 0.25rem);
+  width: calc(100% / 5 - 0.5rem);
   border-radius: 1rem;
   background: var(--lime);
   transition: left 0.28s ease;

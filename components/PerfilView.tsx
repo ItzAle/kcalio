@@ -12,6 +12,8 @@ import {
   buttonSecondary,
   cardClass,
   errorText,
+  eyebrowClass,
+  formatCookMethods,
   inputClass,
   mutedText,
 } from "@/components/ui";
@@ -103,6 +105,8 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
   const community = useTranslations("community");
   const auth = useTranslations("auth");
   const common = useTranslations("common");
+  const meals = useTranslations("meals");
+  const cookMethods = useTranslations("cookMethods");
   const locale = useLocale();
   const router = useRouter();
   const requested = normalizeUsername(username);
@@ -673,7 +677,13 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
                             {recipe.nombre.slice(0, 1).toLocaleUpperCase(locale)}
                           </span>
                         )}
-                        <span className="block break-words px-3 pt-3 font-display text-2xl font-bold leading-tight">{recipe.nombre}</span>
+                        <span className={`${eyebrowClass} block truncate px-3 pt-3`}>
+                          {meals(recipe.tipo_comida)}
+                          {recipe.metodos_coccion.length > 0
+                            ? ` · ${formatCookMethods(recipe.metodos_coccion, cookMethods)}`
+                            : ""}
+                        </span>
+                        <span className="block break-words px-3 pt-1 font-display text-2xl font-bold leading-tight">{recipe.nombre}</span>
                       </button>
                       <div className="flex items-center justify-between gap-2 px-3 py-3">
                         <button
