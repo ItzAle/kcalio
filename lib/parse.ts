@@ -30,6 +30,7 @@ import {
   matchesMealPreset,
   mealsFromDistribution,
 } from "@/lib/types";
+import type { GymRoutine, GymRoutineExercise, GymWorkout, GymWorkoutSet } from "@/lib/gym";
 
 export function asRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -431,6 +432,120 @@ export function parsePlanesSemana(value: unknown): PlanSemana[] {
   return value.flatMap((item) => {
     const assignment = parsePlanSemana(item);
     return assignment ? [assignment] : [];
+  });
+}
+
+export function parseGymRoutine(value: unknown): GymRoutine | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const id = asString(record.id);
+  const userId = asString(record.user_id);
+  const nombre = asString(record.nombre);
+  if (!id || !userId || !nombre) return null;
+  return {
+    id,
+    user_id: userId,
+    nombre,
+    created_at: asString(record.created_at),
+    updated_at: asString(record.updated_at),
+  };
+}
+
+export function parseGymRoutines(value: unknown): GymRoutine[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const routine = parseGymRoutine(item);
+    return routine ? [routine] : [];
+  });
+}
+
+export function parseGymRoutineExercise(value: unknown): GymRoutineExercise | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const id = asString(record.id);
+  const rutinaId = asString(record.rutina_id);
+  const userId = asString(record.user_id);
+  const exerciseId = asString(record.exercise_id);
+  if (!id || !rutinaId || !userId || !exerciseId) return null;
+  return {
+    id,
+    rutina_id: rutinaId,
+    user_id: userId,
+    exercise_id: exerciseId,
+    orden: Math.max(0, Math.round(asNumber(record.orden))),
+    series_objetivo: Math.max(1, Math.round(asNumber(record.series_objetivo, 3))),
+    reps_objetivo: Math.max(1, Math.round(asNumber(record.reps_objetivo, 10))),
+    peso_objetivo_kg: Math.max(0, asNumber(record.peso_objetivo_kg)),
+    descanso_seg: Math.max(0, Math.round(asNumber(record.descanso_seg, 90))),
+    created_at: asString(record.created_at),
+  };
+}
+
+export function parseGymRoutineExercises(value: unknown): GymRoutineExercise[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const exercise = parseGymRoutineExercise(item);
+    return exercise ? [exercise] : [];
+  });
+}
+
+export function parseGymWorkout(value: unknown): GymWorkout | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const id = asString(record.id);
+  const userId = asString(record.user_id);
+  const nombre = asString(record.nombre);
+  if (!id || !userId || !nombre) return null;
+  const rutinaId = asString(record.rutina_id);
+  const finished = asString(record.finalizado_at);
+  return {
+    id,
+    user_id: userId,
+    rutina_id: rutinaId || null,
+    nombre,
+    iniciado_at: asString(record.iniciado_at),
+    finalizado_at: finished || null,
+    duracion_seg: Math.max(0, Math.round(asNumber(record.duracion_seg))),
+    volumen_total: Math.max(0, asNumber(record.volumen_total)),
+    created_at: asString(record.created_at),
+  };
+}
+
+export function parseGymWorkouts(value: unknown): GymWorkout[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const workout = parseGymWorkout(item);
+    return workout ? [workout] : [];
+  });
+}
+
+export function parseGymWorkoutSet(value: unknown): GymWorkoutSet | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const id = asString(record.id);
+  const workoutId = asString(record.entrenamiento_id);
+  const userId = asString(record.user_id);
+  const exerciseId = asString(record.exercise_id);
+  if (!id || !workoutId || !userId || !exerciseId) return null;
+  return {
+    id,
+    entrenamiento_id: workoutId,
+    user_id: userId,
+    exercise_id: exerciseId,
+    orden_ejercicio: Math.max(0, Math.round(asNumber(record.orden_ejercicio))),
+    serie_num: Math.max(1, Math.round(asNumber(record.serie_num, 1))),
+    peso_kg: Math.max(0, asNumber(record.peso_kg)),
+    reps: Math.max(0, Math.round(asNumber(record.reps))),
+    completada: record.completada === true,
+    created_at: asString(record.created_at),
+  };
+}
+
+export function parseGymWorkoutSets(value: unknown): GymWorkoutSet[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const set = parseGymWorkoutSet(item);
+    return set ? [set] : [];
   });
 }
 

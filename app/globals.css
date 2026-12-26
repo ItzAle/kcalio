@@ -144,8 +144,126 @@ textarea {
   }
 }
 
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes sheet-out {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes modal-in-mobile {
+  from {
+    opacity: 0.4;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes modal-out-mobile {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0.4;
+    transform: translateY(100%);
+  }
+}
+
+@keyframes modal-in-desktop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes modal-out-desktop {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes dropdown-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes check-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 .rise {
   animation: rise 0.45s ease both;
+}
+
+.page-in {
+  animation: rise 0.32s ease both;
 }
 
 .bar-fill {
@@ -189,8 +307,8 @@ textarea {
   position: absolute;
   top: 0.35rem;
   bottom: calc(0.35rem + env(safe-area-inset-bottom));
-  left: calc(var(--nav-index) * (100% / 5) + 0.25rem);
-  width: calc(100% / 5 - 0.5rem);
+  left: calc(var(--nav-index) * (100% / 6) + 0.25rem);
+  width: calc(100% / 6 - 0.5rem);
   border-radius: 1rem;
   background: var(--lime);
   transition: left 0.28s ease;
@@ -200,13 +318,69 @@ textarea {
   animation: rise 0.45s ease both;
 }
 
+.sheet-in {
+  animation: sheet-in 0.28s ease both;
+}
+
+.sheet-out {
+  animation: sheet-out 0.24s ease both;
+}
+
+.backdrop-in {
+  animation: backdrop-in 0.22s ease both;
+}
+
+.backdrop-out {
+  animation: backdrop-out 0.2s ease both;
+}
+
+.modal-in {
+  animation: modal-in-mobile 0.28s ease both;
+}
+
+.modal-out {
+  animation: modal-out-mobile 0.24s ease both;
+}
+
+@media (min-width: 640px) {
+  .modal-in {
+    animation-name: modal-in-desktop;
+  }
+
+  .modal-out {
+    animation-name: modal-out-desktop;
+  }
+}
+
+.dropdown-in {
+  animation: dropdown-in 0.18s ease both;
+}
+
+.step-in {
+  animation: step-in 0.28s ease both;
+}
+
+.check-pop {
+  animation: check-pop 0.28s ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rise,
+  .page-in,
   .bar-fill,
   .landing-float,
   .landing-pulse,
   .landing-bar,
-  .generate-pulse {
+  .generate-pulse,
+  .sheet-in,
+  .sheet-out,
+  .backdrop-in,
+  .backdrop-out,
+  .modal-in,
+  .modal-out,
+  .dropdown-in,
+  .step-in,
+  .check-pop {
     animation: none;
   }
 
@@ -219,5 +393,13 @@ textarea {
 
   .nav-pill {
     transition: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

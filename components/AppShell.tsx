@@ -3,6 +3,7 @@
 import {
   BookOpen,
   CalendarDays,
+  Dumbbell,
   Ellipsis,
   House,
   ShoppingCart,
@@ -18,6 +19,7 @@ import { VideoIngestModal } from "@/components/VideoIngestModal";
 import { buttonPrimary, buttonSecondary } from "@/components/ui";
 import { Link, usePathname } from "@/i18n/navigation";
 import { OPEN_VIDEO_EVENT } from "@/lib/events";
+import { useExitPresence } from "@/lib/presence";
 import { createClient } from "@/lib/supabase/client";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
@@ -26,6 +28,7 @@ const dailyLinks = [
   { href: "/recetas", key: "recipes", icon: BookOpen },
   { href: "/plan-diario", key: "plan", icon: CalendarDays },
   { href: "/compra", key: "shopping", icon: ShoppingCart },
+  { href: "/gym", key: "gym", icon: Dumbbell },
 ] as const;
 
 function isActive(pathname: string, href: string) {
@@ -60,7 +63,9 @@ export function AppShell({
   const configured = Boolean(getSupabaseEnv());
   const secondaryActive = isSecondaryPath(pathname, christmasOpen);
   const dailyIndex = dailyLinks.findIndex((item) => isActive(pathname, item.href));
-  const activeIndex = menuOpen || secondaryActive || dailyIndex < 0 ? 4 : dailyIndex;
+  const activeIndex = menuOpen || secondaryActive || dailyIndex < 0 ? 5 : dailyIndex;
+  const sheetOpen = menuOpen && appChrome;
+  const { present: sheetPresent, leaving: sheetLeaving } = useExitPresence(sheetOpen);
 
   useEffect(() => {
     if (!configured) return;
@@ -98,14 +103,14 @@ export function AppShell({
   }, [menuOpen]);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!sheetPresent) return;
     const previous = document.body.style.overflow;
     const media = window.matchMedia("(max-width: 767px)");
     if (media.matches) document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = previous;
     };
-  }, [menuOpen]);
+  }, [sheetPresent]);
 
   useEffect(() => {
     const preventGesture = (event: Event) => {
@@ -212,7 +217,7 @@ export function AppShell({
                 {menuOpen ? (
                   <div
                     id="account-menu"
-                    className="absolute right-0 top-[calc(100%+0.5rem)] z-50 hidden max-h-[min(32rem,calc(100dvh-6rem))] w-72 overflow-y-auto rounded-3xl border border-line bg-surface p-3 shadow-card md:block"
+                    className="dropdown-in absolute right-0 top-[calc(100%+0.5rem)] z-50 hidden max-h-[min(32rem,calc(100dvh-6rem))] w-72 overflow-y-auto rounded-3xl border border-line bg-surface p-3 shadow-card md:block"
                   >
                     <AccountMenuPanel christmasOpen={christmasOpen} onNavigate={closeMenu} />
                   </div>
@@ -226,10 +231,16 @@ export function AppShell({
         className={
           landingRoute
             ? "w-full flex-1"
-            : `rise mx-auto w-full min-w-0 max-w-6xl flex-1 px-3 py-6 sm:px-4 ${publicRoute ? "pb-10" : "pb-28 md:pb-10"}`
+            : `mx-auto w-full min-w-0 max-w-6xl flex-1 px-3 py-6 sm:px-4 ${publicRoute ? "pb-10" : "pb-28 md:pb-10"}`
         }
       >
-        {children}
+        {landingRoute ? (
+          children
+        ) : (
+          <div key={pathname} className="page-in min-w-0">
+            {children}
+          </div>
+        )}
       </main>
       {appChrome ? (
         <nav
@@ -238,7 +249,7 @@ export function AppShell({
           style={{ ["--nav-index" as string]: activeIndex }}
         >
           <span className="nav-pill" aria-hidden />
-          <ul className="relative grid grid-cols-5 pb-[env(safe-area-inset-bottom)]">
+          <ul className="relative grid grid-cols-6 pb-[env(safe-area-inset-bottom)]">
             {dailyLinks.map((item) => {
               const Icon = item.icon;
               const active = !menuOpen && !secondaryActive && isActive(pathname, item.href);
@@ -273,11 +284,11 @@ export function AppShell({
           </ul>
         </nav>
       ) : null}
-      {menuOpen && appChrome ? (
+      {sheetPresent && appChrome ? (
         <div className="fixed inset-0 z-50 md:hidden">
           <button
             type="button"
-            className="absolute inset-0 bg-black/50"
+            className={`absolute inset-0 bg-black/50 ${sheetLeaving ? "backdrop-out" : "backdrop-in"}`}
             aria-label={t("closeMenu")}
             onClick={closeMenu}
           />
@@ -286,7 +297,9 @@ export function AppShell({
             role="dialog"
             aria-modal="true"
             aria-label={t("more")}
-            className="absolute inset-x-0 bottom-0 max-h-[min(85dvh,40rem)] overflow-y-auto rounded-t-3xl border-t border-line bg-surface px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 shadow-card"
+            className={`absolute inset-x-0 bottom-0 max-h-[min(85dvh,40rem)] overflow-y-auto rounded-t-3xl border-t border-line bg-surface px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 shadow-card ${
+              sheetLeaving ? "sheet-out" : "sheet-in"
+            }`}
           >
             <div className="mb-4 flex items-center gap-3">
               <h2 className="min-w-0 flex-1 font-display text-3xl font-bold leading-none">{t("more")}</h2>

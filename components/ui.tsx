@@ -2,9 +2,10 @@
 
 import { Apple, Coffee, Cookie, Moon, Utensils, X, type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { formatNumber } from "@/lib/format";
+import { motionDuration } from "@/lib/presence";
 import {
   CATEGORIES,
   COOK_METHODS,
@@ -107,8 +108,8 @@ export function FilterChip({
     <button
       type="button"
       onClick={onClick}
-      className={`min-h-10 max-w-full shrink-0 rounded-2xl px-3 py-2 text-center text-sm font-semibold leading-tight transition active:scale-[0.98] sm:px-4 ${
-        active ? "bg-lime text-lime-ink" : "border border-line bg-surface text-ink"
+      className={`min-h-10 max-w-full shrink-0 rounded-2xl border px-3 py-2 text-center text-sm font-semibold leading-tight transition duration-200 active:scale-[0.98] sm:px-4 ${
+        active ? "border-lime bg-lime text-lime-ink" : "border-line bg-surface text-ink"
       } ${className}`}
     >
       {label}
@@ -130,26 +131,71 @@ export function Modal({
   footer?: React.ReactNode;
 }) {
   const t = useTranslations("common");
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+  const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  const closeTimer = useRef<number | null>(null);
+  const requestCloseRef = useRef<() => void>(() => {});
 
   useEffect(() => {
-    setMounted(true);
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = previous;
+      if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
     };
+  }, []);
+
+  function requestClose() {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    const wait = motionDuration();
+    if (wait === 0) {
+      onCloseRef.current();
+      return;
+    }
+    setClosing(true);
+    closeTimer.current = window.setTimeout(() => {
+      onCloseRef.current();
+    }, wait);
+  }
+
+  useEffect(() => {
+    requestCloseRef.current = requestClose;
+  });
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") requestCloseRef.current();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   if (!mounted) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/75 sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-4">
+      <div
+        className={`absolute inset-0 bg-black/75 ${closing ? "backdrop-out" : "backdrop-in"}`}
+        aria-hidden
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`rise flex h-[100dvh] w-full min-w-0 flex-col bg-surface pt-[env(safe-area-inset-top)] shadow-card sm:h-auto sm:max-h-[92vh] sm:rounded-3xl sm:border sm:border-line sm:pt-0 ${wide ? "sm:max-w-5xl" : "sm:max-w-lg"}`}
+        className={`relative flex h-[100dvh] w-full min-w-0 flex-col bg-surface pt-[env(safe-area-inset-top)] shadow-card sm:h-auto sm:max-h-[92vh] sm:rounded-3xl sm:border sm:border-line sm:pt-0 ${
+          closing ? "modal-out" : "modal-in"
+        } ${wide ? "sm:max-w-5xl" : "sm:max-w-lg"}`}
       >
         <div className="flex items-start gap-3 px-4 pt-4">
           <h2 className="min-w-0 flex-1 break-words font-display text-3xl font-bold leading-tight sm:text-4xl sm:leading-none">
@@ -158,7 +204,7 @@ export function Modal({
           <button
             type="button"
             className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line bg-background text-ink transition active:scale-[0.98]"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label={t("close")}
           >
             <X className="h-5 w-5" />

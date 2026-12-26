@@ -161,7 +161,18 @@ export function RegisterWizard() {
 
       <p className="font-display text-sm font-bold uppercase tracking-[0.18em] text-lime">{common("appName")}</p>
       <p className="text-sm font-semibold text-muted">{stepLabel}</p>
+      <div className="flex gap-2" aria-hidden>
+        {[1, 2, 3].map((item) => (
+          <span
+            key={item}
+            className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
+              step >= item ? "bg-lime" : "bg-line"
+            }`}
+          />
+        ))}
+      </div>
       <h1 className="break-words font-display text-3xl font-bold leading-tight sm:text-4xl sm:leading-none">{t("registerTitle")}</h1>
+      <div key={step} className="step-in flex flex-col gap-4">
       <p className="text-base text-muted">
         {step === 1 ? t("stepAccountHint") : step === 2 ? t("stepSocialHint") : t("stepNutritionHint")}
       </p>
@@ -325,6 +336,7 @@ export function RegisterWizard() {
           </fieldset>
         </>
       ) : null}
+      </div>
 
       {error ? (
         <p

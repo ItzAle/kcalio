@@ -1,4 +1,14 @@
-import type { Ingredient, Macros, ScaledIngredient } from "@/lib/types";
+import {
+  DEFAULT_DISTRIBUTIONS,
+  MEAL_PRESETS,
+  type BodySex,
+  type Ingredient,
+  type Macros,
+  type MealCount,
+  type MealType,
+  type NutritionGoal,
+  type ScaledIngredient,
+} from "@/lib/types";
 
 export class NutritionError extends Error {
   readonly code: "INVALID_TARGET" | "ZERO_BASE" | "EMPTY";
@@ -136,4 +146,113 @@ export function scaleIngredients(
   );
 
   return { ingredientes: scaled, totales: present(raw, target) };
+}
+
+export type BodyStats = {
+  pesoKg: number;
+  alturaCm: number;
+  edad: number;
+  sexo: BodySex;
+  diasEntreno: number;
+};
+
+export type DailyTargets = {
+  tmb: number;
+  tdee: number;
+  kcalEntreno: number;
+  kcalDescanso: number;
+  proteinas: number;
+  hidratosEntreno: number;
+  grasasEntreno: number;
+  hidratosDescanso: number;
+  grasasDescanso: number;
+};
+
+const PROTEIN_PER_KG: Record<NutritionGoal, number> = {
+  perder: 2,
+  mantener: 1.6,
+  ganar: 2,
+  ganar_peso: 1.8,
+  comer_mejor: 1.6,
+};
+
+export function basalMetabolicRate(stats: BodyStats) {
+  const base = 10 * stats.pesoKg + 6.25 * stats.alturaCm - 5 * stats.edad;
+  if (stats.sexo === "hombre") return base + 5;
+  if (stats.sexo === "mujer") return base - 161;
+  return base - 78;
+}
+
+export function activityFactor(days: number) {
+  if (days <= 2) return 1.375;
+  if (days === 3) return 1.46;
+  if (days === 4) return 1.55;
+  if (days === 5) return 1.64;
+  return 1.725;
+}
+
+export function calorieFloor(sexo: BodySex) {
+  if (sexo === "mujer") return 1400;
+  if (sexo === "hombre") return 1600;
+  return 1500;
+}
+
+function goalAdjustedKcal(tdee: number, goal: NutritionGoal) {
+  if (goal === "perder") return tdee - 450;
+  if (goal === "ganar") return tdee + 250;
+  if (goal === "ganar_peso") return tdee + 450;
+  return tdee;
+}
+
+function macrosFromKcal(kcal: number, pesoKg: number, goal: NutritionGoal) {
+  const proteinas = roundTo(pesoKg * PROTEIN_PER_KG[goal], 1);
+  const proteinKcal = proteinas * 4;
+  let fatRatio = 0.28;
+  if (proteinKcal + kcal * fatRatio > kcal * 0.95) fatRatio = 0.2;
+  const grasas = roundTo((kcal * fatRatio) / 9, 1);
+  const remaining = Math.max(0, kcal - proteinKcal - grasas * 9);
+  return {
+    proteinas,
+    grasas,
+    hidratos: roundTo(remaining / 4, 1),
+  };
+}
+
+export function dailyTargets(stats: BodyStats, goal: NutritionGoal): DailyTargets {
+  const tmb = Math.round(basalMetabolicRate(stats));
+  const tdee = Math.round(tmb * activityFactor(stats.diasEntreno));
+  const floor = calorieFloor(stats.sexo);
+  const kcalEntreno = Math.max(floor, Math.round(goalAdjustedKcal(tdee, goal)));
+  const kcalDescanso = Math.max(floor, kcalEntreno - 150);
+  const train = macrosFromKcal(kcalEntreno, stats.pesoKg, goal);
+  const rest = macrosFromKcal(kcalDescanso, stats.pesoKg, goal);
+  return {
+    tmb,
+    tdee,
+    kcalEntreno,
+    kcalDescanso,
+    proteinas: train.proteinas,
+    hidratosEntreno: train.hidratos,
+    grasasEntreno: train.grasas,
+    hidratosDescanso: rest.hidratos,
+    grasasDescanso: rest.grasas,
+  };
+}
+
+export function distributeMeals(dailyKcal: number, count: MealCount): Partial<Record<MealType, number>> {
+  const meals = MEAL_PRESETS[count];
+  const preset = DEFAULT_DISTRIBUTIONS[count];
+  const presetTotal = meals.reduce((sum, meal) => sum + (preset[meal] ?? 0), 0);
+  const distribution: Partial<Record<MealType, number>> = {};
+  let assigned = 0;
+  meals.forEach((meal, index) => {
+    if (index === meals.length - 1) {
+      distribution[meal] = Math.max(1, dailyKcal - assigned);
+      return;
+    }
+    const value = Math.max(1, Math.round((dailyKcal * (preset[meal] ?? 0)) / presetTotal));
+    distribution[meal] = value;
+    assigned += value;
+  });
+  return distribution;
 }

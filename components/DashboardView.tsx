@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, CalendarDays, Gift, PenLine, ShoppingCart, Users, Video } from "lucide-react";
+import { BookOpen, CalendarDays, Dumbbell, Gift, PenLine, ShoppingCart, Sparkles, Users, Video } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { cardClass, eyebrowClass, formatCookMethods, mutedText } from "@/components/ui";
@@ -62,6 +62,8 @@ export function DashboardView({
     { href: "/compra" as const, icon: ShoppingCart, title: t("shoppingLink"), hint: "" },
     { href: "/plan-diario" as const, icon: CalendarDays, title: t("planLink", { date: fecha }), hint: "" },
     { href: "/comunidad" as const, icon: Users, title: t("communityLink"), hint: "" },
+    { href: "/gym" as const, icon: Dumbbell, title: t("gymLink"), hint: t("gymHint") },
+    { href: "/programa" as const, icon: Sparkles, title: t("programLink"), hint: t("programHint") },
   ];
 
   return (

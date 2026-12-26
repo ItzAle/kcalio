@@ -60,8 +60,51 @@ export const COOKING_INTERESTS = [
 ] as const;
 export type CookingInterest = (typeof COOKING_INTERESTS)[number];
 
-export const NUTRITION_GOALS = ["perder", "mantener", "ganar", "comer_mejor"] as const;
+export const NUTRITION_GOALS = ["perder", "mantener", "ganar", "ganar_peso", "comer_mejor"] as const;
 export type NutritionGoal = (typeof NUTRITION_GOALS)[number];
+
+export const BODY_SEXES = ["hombre", "mujer", "otro"] as const;
+export type BodySex = (typeof BODY_SEXES)[number];
+
+export const TRAINING_PLACES = ["gimnasio", "casa", "ambos"] as const;
+export type TrainingPlace = (typeof TRAINING_PLACES)[number];
+
+export const TRAINING_ZONES = [
+  "chest",
+  "back",
+  "upper legs",
+  "shoulders",
+  "upper arms",
+  "waist",
+  "cardio",
+  "full body",
+] as const;
+export type TrainingZone = (typeof TRAINING_ZONES)[number];
+
+export const HOME_EQUIPMENT = [
+  "bodyweight",
+  "dumbbell",
+  "kettlebell",
+  "resistance band",
+  "barbell",
+  "EZ bar",
+  "medicine ball",
+  "stability ball",
+  "ab wheel",
+  "rope",
+  "weighted",
+  "suspension trainer",
+  "bosu ball",
+  "roller",
+  "towel",
+] as const;
+export type HomeEquipment = (typeof HOME_EQUIPMENT)[number];
+
+export const TRAINING_DAYS = [2, 3, 4, 5, 6] as const;
+export type TrainingDays = (typeof TRAINING_DAYS)[number];
+
+export const TRAINING_STYLES = ["fuerza", "hipertrofia", "resistencia", "mixto"] as const;
+export type TrainingStyle = (typeof TRAINING_STYLES)[number];
 
 export const DIET_TYPES = ["omnivora", "vegetariana", "vegana", "pescetariana"] as const;
 export type DietType = (typeof DIET_TYPES)[number];
@@ -314,6 +357,30 @@ export function isCookingInterest(value: string): value is CookingInterest {
 
 export function isNutritionGoal(value: string): value is NutritionGoal {
   return NUTRITION_GOALS.some((goal) => goal === value);
+}
+
+export function isBodySex(value: string): value is BodySex {
+  return BODY_SEXES.some((item) => item === value);
+}
+
+export function isTrainingPlace(value: string): value is TrainingPlace {
+  return TRAINING_PLACES.some((item) => item === value);
+}
+
+export function isTrainingZone(value: string): value is TrainingZone {
+  return TRAINING_ZONES.some((item) => item === value);
+}
+
+export function isHomeEquipment(value: string): value is HomeEquipment {
+  return HOME_EQUIPMENT.some((item) => item === value);
+}
+
+export function isTrainingDays(value: number): value is TrainingDays {
+  return TRAINING_DAYS.some((item) => item === value);
+}
+
+export function isTrainingStyle(value: string): value is TrainingStyle {
+  return TRAINING_STYLES.some((item) => item === value);
 }
 
 export function isDietType(value: string): value is DietType {
