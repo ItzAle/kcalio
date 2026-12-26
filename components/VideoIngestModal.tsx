@@ -61,14 +61,6 @@ export function VideoIngestModal({ onClose }: { onClose: () => void }) {
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<"recipe" | "ingredients">("recipe");
 
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   function fail(code: string) {
     if (code === "unauthorized") setError(t("unauthorized"));
     else if (code === "config") setError(t("config"));

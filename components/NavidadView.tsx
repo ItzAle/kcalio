@@ -1112,13 +1112,19 @@ function ShoppingGroups({
                   <label className="flex min-w-0 flex-1 items-start gap-3">
                     <input
                       type="checkbox"
-                      className="mt-1 h-5 w-5 accent-lime"
+                      className="mt-1 h-5 w-5 accent-lime transition-transform duration-200"
                       checked={item.comprado}
                       aria-label={item.comprado ? boughtLabel : pendingLabel}
                       onChange={() => void onToggle(item)}
                     />
                     <span>
-                      <span className={item.comprado ? "text-muted line-through" : "font-semibold"}>{item.nombre}</span>
+                      <span
+                        className={`transition-colors duration-200 ${
+                          item.comprado ? "text-muted line-through" : "font-semibold"
+                        }`}
+                      >
+                        {item.nombre}
+                      </span>
                       <span className="mt-1 block text-sm text-muted">
                         {item.cantidad} {units(item.unidad)}
                         {purposeForItem(item) ? ` · ${purposeLabel}: ${purposeForItem(item)}` : ""}

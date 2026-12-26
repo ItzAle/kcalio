@@ -183,7 +183,7 @@ export function cookContextLines(context: CookContext) {
     "Never add an allergen or a food that conflicts with the diet.",
     "If the idea asks for something that conflicts, ignore that part of the idea.",
     "Match cooking interests and preferences when they fit the meal.",
-    "If the goal is ganar, prefer protein-rich foods. If the goal is perder, prefer lighter plates. Do not compute calorie totals.",
+    "If the goal is ganar or ganar_peso, prefer protein-rich foods. If the goal is ganar_peso, also allow more energy-dense plates. If the goal is perder, prefer lighter plates. Do not compute calorie totals.",
   ];
 }
 

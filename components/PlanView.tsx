@@ -21,6 +21,7 @@ import {
   inputClass,
   mutedText,
 } from "@/components/ui";
+import { Link } from "@/i18n/navigation";
 import { DATA_EVENT, notifyDataChanged } from "@/lib/events";
 import { formatNumber } from "@/lib/format";
 import { addMissingToShopping, type StockItem } from "@/lib/pantry";
@@ -357,6 +358,11 @@ export function PlanView({ fecha }: { fecha: string }) {
         />
         <Status>{status}</Status>
         {error || weekError ? <p className={`mb-4 ${errorText}`}>{error || weekError}</p> : null}
+        <p className="mb-4">
+          <Link href="/programa" className="text-sm font-semibold text-kcal">
+            {t("programLink")}
+          </Link>
+        </p>
         <PlanWeekCalendar
           today={fecha}
           plans={plans}

@@ -647,7 +647,7 @@ end $$;
 
 create table if not exists public.perfil_nutricion (
   user_id uuid primary key references auth.users (id) on delete cascade,
-  objetivo text not null check (objetivo in ('perder', 'mantener', 'ganar', 'comer_mejor')),
+  objetivo text not null check (objetivo in ('perder', 'mantener', 'ganar', 'ganar_peso', 'comer_mejor')),
   dieta text not null check (dieta in ('omnivora', 'vegetariana', 'vegana', 'pescetariana')),
   alergias text[] not null default '{}',
   preferencias text[] not null default '{}',
@@ -741,7 +741,7 @@ begin
 
   raw_goal := coalesce(new.raw_user_meta_data ->> 'objetivo', '');
   raw_diet := coalesce(new.raw_user_meta_data ->> 'dieta', '');
-  if raw_goal in ('perder', 'mantener', 'ganar', 'comer_mejor')
+  if raw_goal in ('perder', 'mantener', 'ganar', 'ganar_peso', 'comer_mejor')
      and raw_diet in ('omnivora', 'vegetariana', 'vegana', 'pescetariana') then
     raw_allergies := public.meta_text_array(
       new.raw_user_meta_data,
@@ -1014,3 +1014,351 @@ with check (
 
 revoke all on table public.planes_semana from anon;
 grant select, insert, update, delete on table public.planes_semana to authenticated;
+
+-- Gimnasio: rutinas personales e historial de entrenamientos.
+-- Vuelve a ejecutar este bloque si la base ya existía.
+
+create table if not exists public.rutinas_gym (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  nombre text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (length(btrim(nombre)) > 0)
+);
+
+create table if not exists public.rutina_ejercicios (
+  id uuid primary key default gen_random_uuid(),
+  rutina_id uuid not null references public.rutinas_gym (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  exercise_id text not null,
+  orden integer not null check (orden >= 0),
+  series_objetivo integer not null default 3 check (series_objetivo > 0),
+  reps_objetivo integer not null default 10 check (reps_objetivo > 0),
+  peso_objetivo_kg numeric(8, 2) not null default 0 check (peso_objetivo_kg >= 0),
+  descanso_seg integer not null default 90 check (descanso_seg >= 0),
+  created_at timestamptz not null default now(),
+  check (length(btrim(exercise_id)) > 0)
+);
+
+create table if not exists public.entrenamientos_gym (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  rutina_id uuid references public.rutinas_gym (id) on delete set null,
+  nombre text not null,
+  iniciado_at timestamptz not null default now(),
+  finalizado_at timestamptz,
+  duracion_seg integer not null default 0 check (duracion_seg >= 0),
+  volumen_total numeric(12, 2) not null default 0 check (volumen_total >= 0),
+  created_at timestamptz not null default now(),
+  check (length(btrim(nombre)) > 0)
+);
+
+create table if not exists public.entrenamiento_series (
+  id uuid primary key default gen_random_uuid(),
+  entrenamiento_id uuid not null references public.entrenamientos_gym (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  exercise_id text not null,
+  orden_ejercicio integer not null check (orden_ejercicio >= 0),
+  serie_num integer not null check (serie_num > 0),
+  peso_kg numeric(8, 2) not null default 0 check (peso_kg >= 0),
+  reps integer not null default 0 check (reps >= 0),
+  completada boolean not null default false,
+  created_at timestamptz not null default now(),
+  check (length(btrim(exercise_id)) > 0)
+);
+
+create index if not exists rutinas_gym_user_id_idx on public.rutinas_gym (user_id);
+create index if not exists rutinas_gym_user_updated_idx on public.rutinas_gym (user_id, updated_at desc);
+create index if not exists rutina_ejercicios_user_id_idx on public.rutina_ejercicios (user_id);
+create index if not exists rutina_ejercicios_rutina_id_idx on public.rutina_ejercicios (rutina_id, orden);
+create index if not exists entrenamientos_gym_user_id_idx on public.entrenamientos_gym (user_id);
+create index if not exists entrenamientos_gym_user_fin_idx on public.entrenamientos_gym (user_id, finalizado_at desc);
+create index if not exists entrenamientos_gym_rutina_id_idx on public.entrenamientos_gym (rutina_id);
+create index if not exists entrenamiento_series_user_id_idx on public.entrenamiento_series (user_id);
+create index if not exists entrenamiento_series_entrenamiento_id_idx
+  on public.entrenamiento_series (entrenamiento_id, orden_ejercicio, serie_num);
+
+alter table public.rutinas_gym enable row level security;
+alter table public.rutina_ejercicios enable row level security;
+alter table public.entrenamientos_gym enable row level security;
+alter table public.entrenamiento_series enable row level security;
+
+drop policy if exists rutinas_gym_all_own on public.rutinas_gym;
+create policy rutinas_gym_all_own
+on public.rutinas_gym
+for all
+to authenticated
+using ((select auth.uid()) = user_id)
+with check ((select auth.uid()) = user_id);
+
+drop policy if exists rutina_ejercicios_all_own on public.rutina_ejercicios;
+create policy rutina_ejercicios_all_own
+on public.rutina_ejercicios
+for all
+to authenticated
+using ((select auth.uid()) = user_id)
+with check (
+  (select auth.uid()) = user_id
+  and exists (
+    select 1
+    from public.rutinas_gym r
+    where r.id = rutina_id
+      and r.user_id = (select auth.uid())
+  )
+);
+
+drop policy if exists entrenamientos_gym_all_own on public.entrenamientos_gym;
+create policy entrenamientos_gym_all_own
+on public.entrenamientos_gym
+for all
+to authenticated
+using ((select auth.uid()) = user_id)
+with check (
+  (select auth.uid()) = user_id
+  and (
+    rutina_id is null
+    or exists (
+      select 1
+      from public.rutinas_gym r
+      where r.id = rutina_id
+        and r.user_id = (select auth.uid())
+    )
+  )
+);
+
+drop policy if exists entrenamiento_series_all_own on public.entrenamiento_series;
+create policy entrenamiento_series_all_own
+on public.entrenamiento_series
+for all
+to authenticated
+using ((select auth.uid()) = user_id)
+with check (
+  (select auth.uid()) = user_id
+  and exists (
+    select 1
+    from public.entrenamientos_gym e
+    where e.id = entrenamiento_id
+      and e.user_id = (select auth.uid())
+  )
+);
+
+revoke all on table public.rutinas_gym from anon;
+revoke all on table public.rutina_ejercicios from anon;
+revoke all on table public.entrenamientos_gym from anon;
+revoke all on table public.entrenamiento_series from anon;
+
+grant select, insert, update, delete on table public.rutinas_gym to authenticated;
+grant select, insert, update, delete on table public.rutina_ejercicios to authenticated;
+grant select, insert, update, delete on table public.entrenamientos_gym to authenticated;
+grant select, insert, update, delete on table public.entrenamiento_series to authenticated;
+
+-- Programa combinado: datos de entreno, objetivo ganar_peso y programa semanal.
+-- Vuelve a ejecutar este bloque si la base ya existía.
+
+do $$
+declare
+  constraint_name text;
+begin
+  for constraint_name in
+    select con.conname
+    from pg_constraint con
+    join pg_class rel on rel.oid = con.conrelid
+    join pg_namespace nsp on nsp.oid = rel.relnamespace
+    where nsp.nspname = 'public'
+      and rel.relname = 'perfil_nutricion'
+      and con.contype = 'c'
+      and pg_get_constraintdef(con.oid) ilike '%objetivo%'
+  loop
+    execute format('alter table public.perfil_nutricion drop constraint %I', constraint_name);
+  end loop;
+end $$;
+
+alter table public.perfil_nutricion
+  drop constraint if exists perfil_nutricion_objetivo_check;
+
+alter table public.perfil_nutricion
+  add constraint perfil_nutricion_objetivo_check
+  check (objetivo in ('perder', 'mantener', 'ganar', 'ganar_peso', 'comer_mejor'));
+
+create table if not exists public.perfil_entreno (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  peso_kg numeric(6, 2) not null check (peso_kg >= 30 and peso_kg <= 300),
+  altura_cm numeric(5, 1) not null check (altura_cm >= 120 and altura_cm <= 230),
+  edad smallint not null check (edad >= 14 and edad <= 90),
+  sexo text not null check (sexo in ('hombre', 'mujer', 'otro')),
+  dias_entreno smallint not null check (dias_entreno >= 2 and dias_entreno <= 6),
+  lugar text not null check (lugar in ('gimnasio', 'casa', 'ambos')),
+  equipo_casa text[] not null default '{}',
+  musculos text[] not null default '{}',
+  estilo text not null default 'mixto' check (estilo in ('fuerza', 'hipertrofia', 'resistencia', 'mixto')),
+  tomas smallint not null default 4 check (tomas in (3, 4, 5)),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint perfil_entreno_equipo_allowed check (
+    equipo_casa <@ array[
+      'bodyweight', 'dumbbell', 'kettlebell', 'resistance band', 'barbell', 'EZ bar',
+      'medicine ball', 'stability ball', 'ab wheel', 'rope', 'weighted',
+      'suspension trainer', 'bosu ball', 'roller', 'towel'
+    ]::text[]
+  ),
+  constraint perfil_entreno_musculos_allowed check (
+    musculos <@ array[
+      'chest', 'back', 'upper legs', 'shoulders', 'upper arms', 'waist', 'cardio', 'full body'
+    ]::text[]
+  )
+);
+
+create table if not exists public.programas (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references auth.users (id) on delete cascade,
+  nombre text not null,
+  objetivo text not null check (objetivo in ('perder', 'mantener', 'ganar', 'ganar_peso', 'comer_mejor')),
+  lugar text not null check (lugar in ('gimnasio', 'casa', 'ambos')),
+  kcal_entreno numeric(8, 2) not null check (kcal_entreno > 0),
+  kcal_descanso numeric(8, 2) not null check (kcal_descanso > 0),
+  proteinas_g numeric(8, 2) not null check (proteinas_g >= 0),
+  hidratos_g numeric(8, 2) not null check (hidratos_g >= 0),
+  grasas_g numeric(8, 2) not null check (grasas_g >= 0),
+  split jsonb not null default '[]'::jsonb,
+  plan_entreno_id uuid references public.planes_diarios (id) on delete set null,
+  plan_descanso_id uuid references public.planes_diarios (id) on delete set null,
+  estilo text not null default 'mixto' check (estilo in ('fuerza', 'hipertrofia', 'resistencia', 'mixto')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (length(btrim(nombre)) > 0)
+);
+
+create index if not exists programas_user_id_idx on public.programas (user_id);
+create index if not exists programas_plan_entreno_idx on public.programas (plan_entreno_id);
+create index if not exists programas_plan_descanso_idx on public.programas (plan_descanso_id);
+
+alter table public.perfil_entreno enable row level security;
+alter table public.programas enable row level security;
+
+drop policy if exists perfil_entreno_all_own on public.perfil_entreno;
+create policy perfil_entreno_all_own
+on public.perfil_entreno
+for all
+to authenticated
+using ((select auth.uid()) = user_id)
+with check ((select auth.uid()) = user_id);
+
+drop policy if exists programas_all_own on public.programas;
+create policy programas_all_own
+on public.programas
+for all
+to authenticated
+using ((select auth.uid()) = user_id)
+with check (
+  (select auth.uid()) = user_id
+  and (
+    plan_entreno_id is null
+    or exists (
+      select 1
+      from public.planes_diarios p
+      where p.id = plan_entreno_id
+        and p.user_id = (select auth.uid())
+    )
+  )
+  and (
+    plan_descanso_id is null
+    or exists (
+      select 1
+      from public.planes_diarios p
+      where p.id = plan_descanso_id
+        and p.user_id = (select auth.uid())
+    )
+  )
+);
+
+revoke all on table public.perfil_entreno from anon;
+revoke all on table public.programas from anon;
+grant select, insert, update, delete on table public.perfil_entreno to authenticated;
+grant select, insert, update, delete on table public.programas to authenticated;
+
+alter table public.perfil_entreno add column if not exists estilo text not null default 'mixto';
+alter table public.perfil_entreno drop constraint if exists perfil_entreno_estilo_check;
+alter table public.perfil_entreno
+  add constraint perfil_entreno_estilo_check
+  check (estilo in ('fuerza', 'hipertrofia', 'resistencia', 'mixto'));
+
+alter table public.programas add column if not exists estilo text not null default 'mixto';
+alter table public.programas drop constraint if exists programas_estilo_check;
+alter table public.programas
+  add constraint programas_estilo_check
+  check (estilo in ('fuerza', 'hipertrofia', 'resistencia', 'mixto'));
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  raw_name text;
+  raw_display text;
+  raw_bio text;
+  raw_city text;
+  raw_interests text[];
+  raw_goal text;
+  raw_diet text;
+  raw_allergies text[];
+  raw_prefs text[];
+begin
+  raw_name := lower(btrim(coalesce(new.raw_user_meta_data ->> 'username', '')));
+  if raw_name !~ '^[a-z0-9_]{3,20}$' then
+    return new;
+  end if;
+
+  raw_display := nullif(btrim(coalesce(new.raw_user_meta_data ->> 'display_name', '')), '');
+  if raw_display is not null and char_length(raw_display) not between 2 and 40 then
+    raw_display := null;
+  end if;
+  raw_bio := nullif(left(btrim(coalesce(new.raw_user_meta_data ->> 'bio', '')), 160), '');
+  raw_city := nullif(left(btrim(coalesce(new.raw_user_meta_data ->> 'ciudad', '')), 60), '');
+  raw_interests := public.meta_text_array(
+    new.raw_user_meta_data,
+    'intereses',
+    array['casera', 'rapida', 'batch', 'reposteria', 'internacional', 'saludable']
+  );
+
+  begin
+    insert into public.perfiles (user_id, username, display_name, bio, ciudad, intereses)
+    values (new.id, raw_name, raw_display, raw_bio, raw_city, raw_interests);
+  exception
+    when unique_violation then
+      raise exception 'username_taken';
+  end;
+
+  raw_goal := coalesce(new.raw_user_meta_data ->> 'objetivo', '');
+  raw_diet := coalesce(new.raw_user_meta_data ->> 'dieta', '');
+  if raw_goal in ('perder', 'mantener', 'ganar', 'ganar_peso', 'comer_mejor')
+     and raw_diet in ('omnivora', 'vegetariana', 'vegana', 'pescetariana') then
+    raw_allergies := public.meta_text_array(
+      new.raw_user_meta_data,
+      'alergias',
+      array['gluten', 'lactosa', 'frutos_secos', 'huevo', 'marisco', 'soja']
+    );
+    raw_prefs := public.meta_text_array(
+      new.raw_user_meta_data,
+      'preferencias',
+      array['picante', 'sin_picante', 'pocos_ingredientes', 'alto_proteina']
+    );
+    insert into public.perfil_nutricion (user_id, objetivo, dieta, alergias, preferencias)
+    values (new.id, raw_goal, raw_diet, raw_allergies, raw_prefs)
+    on conflict (user_id) do update
+    set
+      objetivo = excluded.objetivo,
+      dieta = excluded.dieta,
+      alergias = excluded.alergias,
+      preferencias = excluded.preferencias,
+      updated_at = now();
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.handle_new_user() from public;
+revoke all on function public.handle_new_user() from anon, authenticated;

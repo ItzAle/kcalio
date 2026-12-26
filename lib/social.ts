@@ -22,6 +22,7 @@ import {
   isFoodPreference,
   isNutritionGoal,
 } from "@/lib/types";
+import { parseTrainingProfile, type TrainingProfileInput } from "@/lib/program";
 
 export const USERNAME_PATTERN = /^[a-z0-9_]{3,20}$/;
 
@@ -93,6 +94,7 @@ export function missingSocial(message: string) {
   return (
     lower.includes("perfiles") ||
     lower.includes("perfil_nutricion") ||
+    lower.includes("perfil_entreno") ||
     lower.includes("display_name") ||
     lower.includes("votos_recetas") ||
     lower.includes("seguimientos") ||
@@ -350,6 +352,34 @@ export async function saveSocialProfile(
       intereses: parseInterests(input.intereses),
     })
     .eq("user_id", userId);
+  if (!result.error) return null;
+  return failure(result.error.message, result.error.code);
+}
+
+export async function saveTrainingProfile(
+  supabase: SupabaseClient,
+  userId: string,
+  input: TrainingProfileInput,
+): Promise<SocialFailure | null> {
+  const parsed = parseTrainingProfile({ ...input, user_id: userId });
+  if (!parsed) return "invalid";
+  const result = await supabase.from("perfil_entreno").upsert(
+    {
+      user_id: userId,
+      peso_kg: parsed.peso_kg,
+      altura_cm: parsed.altura_cm,
+      edad: parsed.edad,
+      sexo: parsed.sexo,
+      dias_entreno: parsed.dias_entreno,
+      lugar: parsed.lugar,
+      equipo_casa: parsed.equipo_casa,
+      musculos: parsed.musculos,
+      estilo: parsed.estilo,
+      tomas: parsed.tomas,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id" },
+  );
   if (!result.error) return null;
   return failure(result.error.message, result.error.code);
 }

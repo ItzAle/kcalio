@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CommunityRecipeModal } from "@/components/CommunityPieces";
 import {
   EmptyState,
+  Field,
   FilterChip,
   Modal,
   buttonPrimary,
@@ -39,6 +40,7 @@ import {
   parseProfiles,
   parseVotes,
   saveNutrition,
+  saveTrainingProfile,
   saveSocialProfile,
   saveUsername,
   setFollow,
@@ -49,21 +51,30 @@ import {
   type SocialFailure,
   type VoteRow,
 } from "@/lib/social";
+import { parseTrainingProfile, type TrainingProfile } from "@/lib/program";
 import { createClient } from "@/lib/supabase/client";
 import {
   ALLERGIES,
   BIO_MAX,
+  BODY_SEXES,
   CITY_MAX,
   COOKING_INTERESTS,
   DIET_TYPES,
   DISPLAY_NAME_MAX,
   FOOD_PREFERENCES,
   NUTRITION_GOALS,
+  TRAINING_DAYS,
+  TRAINING_PLACES,
+  TRAINING_STYLES,
   type Allergy,
+  type BodySex,
   type CookingInterest,
   type DietType,
   type FoodPreference,
   type NutritionGoal,
+  type TrainingDays,
+  type TrainingPlace,
+  type TrainingStyle,
 } from "@/lib/types";
 
 const textareaClass =
@@ -118,6 +129,7 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
   const [city, setCity] = useState("");
   const [interests, setInterests] = useState<CookingInterest[]>([]);
   const [nutrition, setNutrition] = useState<NutritionRow | null>(null);
+  const [training, setTraining] = useState<TrainingProfile | null>(null);
   const [recipes, setRecipes] = useState<CommunityRecipe[]>([]);
   const [lines, setLines] = useState<IngredientLine[]>([]);
   const [votes, setVotes] = useState<VoteRow[]>([]);
@@ -140,6 +152,13 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
   const [editDiet, setEditDiet] = useState<DietType | "">("");
   const [editAllergies, setEditAllergies] = useState<Allergy[]>([]);
   const [editPreferences, setEditPreferences] = useState<FoodPreference[]>([]);
+  const [editPeso, setEditPeso] = useState("");
+  const [editAltura, setEditAltura] = useState("");
+  const [editEdad, setEditEdad] = useState("");
+  const [editSexo, setEditSexo] = useState<BodySex | "">("");
+  const [editDias, setEditDias] = useState<TrainingDays>(3);
+  const [editLugar, setEditLugar] = useState<TrainingPlace>("gimnasio");
+  const [editEstilo, setEditEstilo] = useState<TrainingStyle>("mixto");
   const [editing, setEditing] = useState(false);
   const [editPending, setEditPending] = useState(false);
   const [followPending, setFollowPending] = useState(false);
@@ -171,7 +190,16 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
       mine && currentUser
         ? supabase.from("perfil_nutricion").select("user_id, objetivo, dieta, alergias, preferencias").eq("user_id", currentUser).maybeSingle()
         : Promise.resolve({ data: null, error: null });
-    const [profileResult, mineResult, nutritionResult] = await Promise.all([profileQuery, mineQuery, nutritionQuery]);
+    const trainingQuery =
+      mine && currentUser
+        ? supabase.from("perfil_entreno").select("*").eq("user_id", currentUser).maybeSingle()
+        : Promise.resolve({ data: null, error: null });
+    const [profileResult, mineResult, nutritionResult, trainingResult] = await Promise.all([
+      profileQuery,
+      mineQuery,
+      nutritionQuery,
+      trainingQuery,
+    ]);
     if (profileResult.error || mineResult.error || nutritionResult.error) {
       const message =
         profileResult.error?.message ?? mineResult.error?.message ?? nutritionResult.error?.message ?? "";
@@ -222,6 +250,7 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
       return;
     }
     const nutritionRow = mine ? parseNutrition(nutritionResult.data) : null;
+    const trainingRow = mine && !trainingResult.error ? parseTrainingProfile(trainingResult.data) : null;
     setUserId(currentUser);
     setMyUsername(isUsername(ownName) ? ownName : "");
     setProfileId(foundId);
@@ -231,6 +260,7 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
     setCity(profile.ciudad ?? "");
     setInterests(profile.intereses);
     setNutrition(nutritionRow);
+    setTraining(trainingRow);
     setEditName(foundName);
     setEditDisplayName(profile.display_name ?? "");
     setEditBio(profile.bio ?? "");
@@ -240,6 +270,13 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
     setEditDiet(nutritionRow?.dieta ?? "");
     setEditAllergies(nutritionRow?.alergias ?? []);
     setEditPreferences(nutritionRow?.preferencias ?? []);
+    setEditPeso(trainingRow ? String(trainingRow.peso_kg) : "");
+    setEditAltura(trainingRow ? String(trainingRow.altura_cm) : "");
+    setEditEdad(trainingRow ? String(trainingRow.edad) : "");
+    setEditSexo(trainingRow?.sexo ?? "");
+    setEditDias(trainingRow?.dias_entreno ?? 3);
+    setEditLugar(trainingRow?.lugar ?? "gimnasio");
+    setEditEstilo(trainingRow?.estilo ?? "mixto");
     setRecipes(parseCommunityRecipes(recipeResult.data));
     setLines(parseLines(ingredientResult.data));
     setVotes(parseVotes(voteResult.data));
@@ -282,6 +319,13 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
     setEditDiet(nutrition?.dieta ?? "");
     setEditAllergies(nutrition?.alergias ?? []);
     setEditPreferences(nutrition?.preferencias ?? []);
+    setEditPeso(training ? String(training.peso_kg) : "");
+    setEditAltura(training ? String(training.altura_cm) : "");
+    setEditEdad(training ? String(training.edad) : "");
+    setEditSexo(training?.sexo ?? "");
+    setEditDias(training?.dias_entreno ?? 3);
+    setEditLugar(training?.lugar ?? "gimnasio");
+    setEditEstilo(training?.estilo ?? "mixto");
   }
 
   function openEditor() {
@@ -373,6 +417,25 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
       if (savedNutrition) {
         setEditPending(false);
         setError(failureText(savedNutrition));
+        return;
+      }
+    }
+    if (mine && editPeso && editAltura && editEdad && editSexo) {
+      const savedTraining = await saveTrainingProfile(supabase, userId, {
+        peso_kg: Number(editPeso.replace(",", ".")),
+        altura_cm: Number(editAltura.replace(",", ".")),
+        edad: Number(editEdad),
+        sexo: editSexo,
+        dias_entreno: editDias,
+        lugar: editLugar,
+        equipo_casa: training?.equipo_casa ?? ["bodyweight"],
+        musculos: training?.musculos ?? ["full body"],
+        estilo: editEstilo,
+        tomas: training?.tomas ?? 4,
+      });
+      if (savedTraining) {
+        setEditPending(false);
+        setError(savedTraining === "missing" ? t("trainingMissing") : failureText(savedTraining));
         return;
       }
     }
@@ -641,6 +704,50 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
             </section>
           ) : null}
 
+          {mine && training ? (
+            <section className={`${cardClass} mt-4`}>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-lime">{t("sectionTraining")}</p>
+              <p className="mt-1 text-sm text-muted">{t("trainingPrivate")}</p>
+              <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-2xl bg-background px-3 py-3">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted">{t("weight")}</dt>
+                  <dd className="mt-1 font-semibold">{training.peso_kg}</dd>
+                </div>
+                <div className="rounded-2xl bg-background px-3 py-3">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted">{t("height")}</dt>
+                  <dd className="mt-1 font-semibold">{training.altura_cm}</dd>
+                </div>
+                <div className="rounded-2xl bg-background px-3 py-3">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted">{t("days")}</dt>
+                  <dd className="mt-1 font-semibold">{training.dias_entreno}</dd>
+                </div>
+                <div className="rounded-2xl bg-background px-3 py-3">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted">{t("place")}</dt>
+                  <dd className="mt-1 font-semibold">{t(`place_${training.lugar}`)}</dd>
+                </div>
+                <div className="rounded-2xl bg-background px-3 py-3">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted">{t("style")}</dt>
+                  <dd className="mt-1 font-semibold">{t(`style_${training.estilo}`)}</dd>
+                </div>
+              </dl>
+              <Link href="/programa" className={`${buttonSecondary} mt-4`}>
+                {t("openProgram")}
+              </Link>
+            </section>
+          ) : null}
+
+          {mine && !training ? (
+            <section className={`${cardClass} mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}>
+              <div>
+                <p className="font-semibold">{t("sectionTraining")}</p>
+                <p className="mt-1 text-sm text-muted">{t("trainingMissing")}</p>
+              </div>
+              <Link href="/programa" className={buttonPrimary}>
+                {t("openProgram")}
+              </Link>
+            </section>
+          ) : null}
+
           {mine && !nutrition ? (
             <section className={`${cardClass} mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}>
               <div>
@@ -848,6 +955,61 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
                         active={editPreferences.includes(item)}
                         label={t(`preference_${item}`)}
                         onClick={() => setEditPreferences((current) => toggleValue(current, item))}
+                      />
+                    ))}
+                  </div>
+                </fieldset>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-lime">{t("sectionTraining")}</p>
+                  <p className="mt-1 text-sm text-muted">{t("trainingPrivate")}</p>
+                </div>
+                <Field label={t("weight")}>
+                  <input className={inputClass} inputMode="decimal" value={editPeso} onChange={(event) => setEditPeso(event.target.value)} />
+                </Field>
+                <Field label={t("height")}>
+                  <input className={inputClass} inputMode="decimal" value={editAltura} onChange={(event) => setEditAltura(event.target.value)} />
+                </Field>
+                <Field label={t("age")}>
+                  <input className={inputClass} inputMode="numeric" value={editEdad} onChange={(event) => setEditEdad(event.target.value)} />
+                </Field>
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">{t("sex")}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {BODY_SEXES.map((item) => (
+                      <FilterChip key={item} active={editSexo === item} label={t(`sex_${item}`)} onClick={() => setEditSexo(item)} />
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">{t("days")}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {TRAINING_DAYS.map((item) => (
+                      <FilterChip key={item} active={editDias === item} label={String(item)} onClick={() => setEditDias(item)} />
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">{t("place")}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {TRAINING_PLACES.map((item) => (
+                      <FilterChip
+                        key={item}
+                        active={editLugar === item}
+                        label={t(`place_${item}`)}
+                        onClick={() => setEditLugar(item)}
+                      />
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">{t("style")}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {TRAINING_STYLES.map((item) => (
+                      <FilterChip
+                        key={item}
+                        active={editEstilo === item}
+                        label={t(`style_${item}`)}
+                        onClick={() => setEditEstilo(item)}
                       />
                     ))}
                   </div>

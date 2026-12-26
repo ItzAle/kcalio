@@ -61,6 +61,7 @@ export function CompraView() {
   const [priceItem, setPriceItem] = useState<ListaCompraItem | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [poppedId, setPoppedId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const supabase = createClient();
@@ -177,9 +178,11 @@ export function CompraView() {
       setError(common("error"));
       return;
     }
+    const nextBought = !item.comprado;
     setItems((current) =>
-      current.map((entry) => (entry.id === item.id ? { ...entry, comprado: !entry.comprado } : entry)),
+      current.map((entry) => (entry.id === item.id ? { ...entry, comprado: nextBought } : entry)),
     );
+    setPoppedId(nextBought ? item.id : null);
     setEditingId((current) => (current === item.id ? null : current));
   }
 
@@ -387,7 +390,13 @@ export function CompraView() {
     const selected = selectedIds.has(item.id);
     const details = (
       <div className="min-w-0 flex-1">
-        <p className={`break-words ${item.comprado ? "text-muted line-through" : "font-semibold"}`}>{item.nombre}</p>
+        <p
+          className={`break-words transition-colors duration-200 ${
+            item.comprado ? "text-muted line-through" : "font-semibold"
+          }`}
+        >
+          {item.nombre}
+        </p>
         {editing && !selecting ? null : (
           <p className="mt-1 font-display text-2xl font-bold leading-none text-kcal">
             {formatAmount(item.cantidad, locale)}
@@ -448,16 +457,16 @@ export function CompraView() {
           <div className="flex items-start gap-3">
             <button
               type="button"
-              className={`mt-0.5 grid h-11 w-11 shrink-0 place-items-center rounded-2xl border transition active:scale-[0.98] ${
+              className={`mt-0.5 grid h-11 w-11 shrink-0 place-items-center rounded-2xl border transition duration-200 active:scale-[0.98] ${
                 item.comprado
-                  ? "border-lime bg-lime text-lime-ink"
+                  ? `${poppedId === item.id ? "check-pop " : ""}border-lime bg-lime text-lime-ink`
                   : "border-line bg-background text-transparent"
               }`}
               aria-pressed={item.comprado}
               aria-label={item.comprado ? t("unmarkBought") : t("markBought")}
               onClick={() => void toggle(item)}
             >
-              <Check className="h-5 w-5" aria-hidden />
+              <Check className="h-5 w-5 transition-opacity duration-200" aria-hidden />
             </button>
             {details}
             <div className="flex shrink-0 gap-1">
@@ -556,7 +565,7 @@ export function CompraView() {
             aria-label={t("progress", { pending: pendingCount, bought: boughtCount })}
           >
             <span
-              className="bar-fill block h-full rounded-full bg-lime"
+              className="block h-full rounded-full bg-lime transition-[width] duration-300"
               style={{ width: `${Math.round(progress * 100)}%` }}
             />
           </div>
