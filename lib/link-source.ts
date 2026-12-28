@@ -31,29 +31,7 @@ export function publicHttpUrl(raw: string): URL {
   return url;
 }
 
-export function youtubeWatchUrl(url: URL): string | null {
-  const host = url.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
-  if (host === "youtu.be") {
-    const id = url.pathname.split("/").filter(Boolean)[0] ?? "";
-    return isVideoId(id) ? `https://www.youtube.com/watch?v=${id}` : null;
-  }
-  if (host !== "youtube.com" && host !== "music.youtube.com" && host !== "youtube-nocookie.com") {
-    return null;
-  }
-  const queryId = url.searchParams.get("v") ?? "";
-  if (isVideoId(queryId)) return `https://www.youtube.com/watch?v=${queryId}`;
-  const parts = url.pathname.split("/").filter(Boolean);
-  const marker = parts[0];
-  const id = parts[1] ?? "";
-  if ((marker === "shorts" || marker === "embed" || marker === "live" || marker === "v") && isVideoId(id)) {
-    return `https://www.youtube.com/watch?v=${id}`;
-  }
-  return null;
-}
-
-function isVideoId(value: string) {
-  return /^[\w-]{11}$/.test(value);
-}
+export { youtubeWatchUrl } from "@/lib/recipe-link";
 
 function isBlockedHost(hostname: string) {
   const host = hostname.replace(/^\[|\]$/g, "").toLowerCase().replace(/\.$/, "");
@@ -189,7 +167,7 @@ export async function fetchPublicPageText(start: URL) {
         signal: controller.signal,
         headers: {
           Accept: "text/html,application/xhtml+xml,text/plain;q=0.9",
-          "User-Agent": "KCalio/1.0 (recipe ingest)",
+          "User-Agent": "FATFIT/1.0 (recipe ingest)",
         },
       });
     } catch {

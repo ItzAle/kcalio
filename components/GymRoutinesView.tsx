@@ -1,12 +1,13 @@
 "use client";
 
-import { Copy, Play, Plus } from "lucide-react";
+import { ChevronRight, Copy, Play, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { GymShell } from "@/components/GymShell";
 import {
   EmptyState,
   Field,
+  ListSkeleton,
   Modal,
   PageHeader,
   Status,
@@ -15,7 +16,6 @@ import {
   buttonSecondary,
   cardClass,
   inputClass,
-  mutedText,
 } from "@/components/ui";
 import { Link, useRouter } from "@/i18n/navigation";
 import { asRecord, asString, parseGymRoutineExercises, parseGymRoutines } from "@/lib/parse";
@@ -157,7 +157,6 @@ export function GymRoutinesView() {
     <GymShell>
       <PageHeader
         title={t("tabRoutines")}
-        subtitle={t("subtitle")}
         action={
           <div className="flex flex-col gap-2 sm:flex-row">
             <Link href="/programa" className={buttonSecondary}>
@@ -172,32 +171,35 @@ export function GymRoutinesView() {
       />
       <Status>{status}</Status>
       {error ? <p className="mb-4 text-sm font-medium text-danger">{error}</p> : null}
-      {loading ? <p className={mutedText}>{common("loading")}</p> : null}
+      {loading ? <ListSkeleton label={common("loading")} /> : null}
       {!loading && routines.length === 0 ? <EmptyState>{t("noRoutines")}</EmptyState> : null}
       <ul className="grid gap-3">
         {routines.map((routine) => (
           <li key={routine.id} className={cardClass}>
-            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="min-w-0 flex-1">
-                <p className="break-words font-display text-2xl font-bold leading-tight">{routine.nombre}</p>
-                <p className="mt-1 text-sm text-muted">{t("exerciseCount", { count: routine.exerciseCount })}</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Link href={`/gym/routines/${routine.id}`} className={buttonSecondary}>
-                  {t("openRoutine")}
-                </Link>
-                <Link href={`/gym/workout/${routine.id}`} className={buttonPrimary}>
-                  <Play className="h-4 w-4" aria-hidden />
-                  {t("startWorkout")}
-                </Link>
-                <button type="button" className={buttonSecondary} onClick={() => void duplicateRoutine(routine)}>
-                  <Copy className="h-4 w-4" aria-hidden />
-                  {t("duplicateRoutine")}
-                </button>
-                <button type="button" className={buttonDanger} onClick={() => void deleteRoutine(routine)}>
-                  {common("delete")}
-                </button>
-              </div>
+            <Link
+              href={`/gym/routines/${routine.id}`}
+              className="-mx-1 flex items-center gap-3 rounded-xl px-1 py-1 transition hover:bg-background"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block break-words font-display text-2xl font-bold leading-tight">{routine.nombre}</span>
+                <span className="mt-1 block text-sm text-muted">
+                  {t("exerciseCount", { count: routine.exerciseCount })}
+                </span>
+              </span>
+              <ChevronRight className="h-5 w-5 shrink-0 text-muted" aria-hidden />
+            </Link>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link href={`/gym/workout/${routine.id}`} className={buttonPrimary}>
+                <Play className="h-4 w-4" aria-hidden />
+                {t("startWorkout")}
+              </Link>
+              <button type="button" className={buttonSecondary} onClick={() => void duplicateRoutine(routine)}>
+                <Copy className="h-4 w-4" aria-hidden />
+                {t("duplicateRoutine")}
+              </button>
+              <button type="button" className={buttonDanger} onClick={() => void deleteRoutine(routine)}>
+                {common("delete")}
+              </button>
             </div>
           </li>
         ))}

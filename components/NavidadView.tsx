@@ -10,6 +10,7 @@ import {
   Field,
   FilterChip,
   Modal,
+  ListSkeleton,
   PageHeader,
   SectionLabel,
   Status,
@@ -667,7 +668,6 @@ export function NavidadView() {
     <div>
       <PageHeader
         title={t("title")}
-        subtitle={t("subtitle")}
         action={
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <button
@@ -707,7 +707,7 @@ export function NavidadView() {
           className="w-full"
         />
       </div>
-      {loading ? <p className={mutedText}>{common("loading")}</p> : null}
+      {loading ? <ListSkeleton label={common("loading")} /> : null}
 
       {!loading && tab === "dishes" ? (
         dishes.length === 0 ? (

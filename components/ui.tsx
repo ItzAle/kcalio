@@ -1,6 +1,6 @@
 "use client";
 
-import { Apple, Coffee, Cookie, Moon, Utensils, X, type LucideIcon } from "lucide-react";
+import { Apple, ChevronRight, Coffee, Cookie, Moon, Utensils, X, type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -59,7 +59,7 @@ export function PageHeader({
   action,
 }: {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   action?: React.ReactNode;
 }) {
   return (
@@ -68,7 +68,7 @@ export function PageHeader({
         <h1 className="break-words font-display text-3xl font-bold leading-tight tracking-tight text-ink sm:text-4xl sm:leading-none">
           {title}
         </h1>
-        <p className="mt-2 max-w-xl text-base text-muted">{subtitle}</p>
+        {subtitle ? <p className="mt-2 max-w-xl text-base text-muted">{subtitle}</p> : null}
       </div>
       {action ? <div className="min-w-0 w-full">{action}</div> : null}
     </div>
@@ -83,8 +83,66 @@ export function Status({ children }: { children: React.ReactNode }) {
 export function EmptyState({ children }: { children: React.ReactNode }) {
   return (
     <div className="rounded-2xl border border-dashed border-line bg-surface px-4 py-8 text-center">
-      <span className="bar-fill mx-auto mb-3 block h-1.5 w-12 rounded-full bg-lime" aria-hidden />
       <p className="text-base text-muted">{children}</p>
+    </div>
+  );
+}
+
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <span className={`block animate-pulse rounded-2xl bg-line/70 ${className}`} />;
+}
+
+export function ListSkeleton({
+  rows = 4,
+  columns = false,
+  label,
+}: {
+  rows?: number;
+  columns?: boolean;
+  label?: string;
+}) {
+  return (
+    <div aria-busy="true" aria-live="polite">
+      {label ? <span className="sr-only">{label}</span> : null}
+      <ul className={`grid gap-3 ${columns ? "sm:grid-cols-2" : ""}`} aria-hidden>
+        {Array.from({ length: rows }, (_, index) => (
+          <li key={index} className={`${cardClass} flex items-center gap-3`}>
+            <Skeleton className="h-12 w-12 shrink-0 rounded-xl" />
+            <span className="min-w-0 flex-1">
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="mt-2 h-4 w-1/3" />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function CardGridSkeleton({
+  count = 3,
+  cols = 3,
+  media = false,
+  label,
+}: {
+  count?: number;
+  cols?: 2 | 3;
+  media?: boolean;
+  label?: string;
+}) {
+  return (
+    <div aria-busy="true" aria-live="polite">
+      {label ? <span className="sr-only">{label}</span> : null}
+      <ul className={`grid gap-3 ${cols === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3"}`} aria-hidden>
+        {Array.from({ length: count }, (_, index) => (
+          <li key={index} className={cardClass}>
+            {media ? <Skeleton className="mb-3 aspect-[16/10] w-full" /> : null}
+            <Skeleton className="h-3 w-1/3" />
+            <Skeleton className="mt-3 h-7 w-4/5" />
+            <Skeleton className="mt-3 h-4 w-2/3" />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -275,7 +333,7 @@ export function QuickCard({
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-2.5 text-left shadow-card transition active:scale-[0.98]"
+      className="flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-2.5 text-left shadow-card transition hover:bg-background active:scale-[0.98]"
     >
       {image ? (
         <img src={image} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
@@ -294,6 +352,7 @@ export function QuickCard({
           {formatNumber(kcal, locale, 0)} {t("kcal")}
         </span>
       </span>
+      <ChevronRight className="h-5 w-5 shrink-0 text-muted" aria-hidden />
     </button>
   );
 }

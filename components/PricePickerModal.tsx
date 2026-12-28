@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Field,
   FilterChip,
+  ListSkeleton,
   Modal,
   buttonPrimary,
   buttonSecondary,
@@ -219,14 +220,7 @@ export function PricePickerModal({ item, onClose, onSelect }: PricePickerModalPr
 
   return (
     <Modal title={t("priceTitle", { name: item.nombre })} onClose={onClose} wide>
-      {loading ? (
-        <div className="space-y-3" aria-busy="true" aria-live="polite">
-          <p className={mutedText}>{t("priceLoading")}</p>
-          <div className="h-20 animate-pulse rounded-2xl bg-background" />
-          <div className="h-20 animate-pulse rounded-2xl bg-background" />
-          <div className="h-20 animate-pulse rounded-2xl bg-background" />
-        </div>
-      ) : null}
+      {loading ? <ListSkeleton rows={3} label={t("priceLoading")} /> : null}
 
       {error ? <p className={`mb-4 ${errorText}`}>{error}</p> : null}
 

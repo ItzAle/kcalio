@@ -7,7 +7,7 @@ export const ADAPTER_TIMEOUTS: Record<string, number> = {
   superfudis: 8000,
   open_prices: 8000,
 };
-export const KCALIO_USER_AGENT = "KCalio/1.0 (supermarket price compare; +https://kcalio.app)";
+export const KCALIO_USER_AGENT = "FATFIT/1.0 (supermarket price compare; +https://kcalio.app)";
 export const BROWSER_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 

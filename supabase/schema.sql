@@ -1,4 +1,4 @@
--- KCalio schema. Run in the Supabase SQL editor.
+-- FATFIT schema. Run in the Supabase SQL editor.
 
 create table if not exists public.productos (
   id uuid primary key default gen_random_uuid(),
@@ -72,6 +72,7 @@ create table if not exists public.recetas (
   ingredientes jsonb not null default '[]'::jsonb,
   preparacion text[] not null default '{}',
   imagen_url text,
+  enlace text,
   created_at timestamptz not null default now(),
   check (
     metodos_coccion <@ array[
@@ -159,6 +160,7 @@ create table if not exists public.recetas_globales (
   preparacion text[] not null default '{}',
   locale text not null check (locale in ('es', 'en')),
   imagen_url text,
+  enlace text,
   origen_receta_id uuid,
   created_at timestamptz not null default now(),
   check (
@@ -1362,3 +1364,27 @@ $$;
 
 revoke all on function public.handle_new_user() from public;
 revoke all on function public.handle_new_user() from anon, authenticated;
+
+-- Enlace del vídeo o de la página desde la que se importó la receta.
+-- Vuelve a ejecutar este bloque si la base ya existía.
+
+alter table public.recetas add column if not exists enlace text;
+alter table public.recetas_globales add column if not exists enlace text;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'recetas_enlace_http'
+  ) then
+    alter table public.recetas
+      add constraint recetas_enlace_http
+      check (enlace is null or (char_length(enlace) <= 2000 and enlace ~ '^https?://'));
+  end if;
+  if not exists (
+    select 1 from pg_constraint where conname = 'recetas_globales_enlace_http'
+  ) then
+    alter table public.recetas_globales
+      add constraint recetas_globales_enlace_http
+      check (enlace is null or (char_length(enlace) <= 2000 and enlace ~ '^https?://'));
+  end if;
+end $$;

@@ -1,8 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { ListSkeleton } from "@/components/ui";
 
 export function PageFallback() {
   const t = useTranslations("common");
-  return <p className="text-base text-muted">{t("loading")}</p>;
+  return <ListSkeleton label={t("loading")} />;
 }

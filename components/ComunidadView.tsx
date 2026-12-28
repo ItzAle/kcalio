@@ -6,11 +6,11 @@ import { CommunityRecipeCard, CommunityRecipeModal } from "@/components/Communit
 import {
   EmptyState,
   FilterChip,
+  ListSkeleton,
   PageHeader,
   SectionLabel,
   errorText,
   inputClass,
-  mutedText,
 } from "@/components/ui";
 import { Link } from "@/i18n/navigation";
 import { formatNumber } from "@/lib/format";
@@ -290,7 +290,6 @@ export function ComunidadView() {
     <div>
       <PageHeader
         title={t("title")}
-        subtitle={t("subtitle")}
         action={
           <Link href="/perfil" className="text-base font-semibold text-ink">
             {t("yourProfile")}
@@ -360,7 +359,7 @@ export function ComunidadView() {
               />
             ))}
           </div>
-          {loading ? <p className={mutedText}>{common("loading")}</p> : null}
+          {loading ? <ListSkeleton columns label={common("loading")} /> : null}
           {!loading && visibleRecipes.length === 0 ? (
             <EmptyState>
               {scope === "following"
@@ -388,15 +387,12 @@ export function ComunidadView() {
         </>
       ) : (
         <>
-          {loading ? <p className={mutedText}>{common("loading")}</p> : null}
+          {loading ? <ListSkeleton label={common("loading")} /> : null}
           {!loading && visibleIngredients.length === 0 ? <EmptyState>{t("ingredientsEmpty")}</EmptyState> : null}
           {!loading && visibleIngredients.length > 0 ? (
-            <div className="mb-4">
-              <p className="text-sm font-semibold text-muted">
-                {t("ingredientSummary", { count: visibleIngredients.length })}
-              </p>
-              <p className="mt-1 text-sm text-muted">{t("ingredientHint")}</p>
-            </div>
+            <p className="mb-4 text-sm font-semibold text-muted">
+              {t("ingredientSummary", { count: visibleIngredients.length })}
+            </p>
           ) : null}
           <div className="space-y-5">
             {CATEGORIES.flatMap((group) => {

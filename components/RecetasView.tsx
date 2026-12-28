@@ -15,6 +15,7 @@ import {
   QuickCard,
   SectionLabel,
   StepSheet,
+  ListSkeleton,
   PageHeader,
   Status,
   formatCookMethods,
@@ -24,9 +25,9 @@ import {
   errorText,
   eyebrowClass,
   inputClass,
-  mutedText,
 } from "@/components/ui";
 import { RecipeAiModal } from "@/components/RecipeAiModal";
+import { RecipeSource } from "@/components/RecipeSource";
 import { shareRecipe } from "@/lib/community";
 import { DATA_EVENT, notifyDataChanged, openVideoModal } from "@/lib/events";
 import { deleteRecipeImage, isRecipeImage, RECIPE_IMAGE_ACCEPT, uploadRecipeImage } from "@/lib/images";
@@ -111,8 +112,11 @@ function emptyDraft(): Draft {
 }
 
 function RecipePhoto({ src, alt }: { src: string | null; alt: string }) {
-  if (!src) return null;
-  return <img src={src} alt={alt} className="aspect-[16/10] w-full rounded-2xl object-cover" />;
+  return (
+    <span className="block aspect-[16/10] w-full overflow-hidden rounded-2xl bg-background">
+      {src ? <img src={src} alt={alt} className="h-full w-full object-cover" /> : null}
+    </span>
+  );
 }
 
 function RecipeHero({
@@ -134,7 +138,7 @@ function RecipeHero({
 }) {
   if (!src) {
     return (
-      <label className="flex aspect-[2/1] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-lime/60 bg-lime/10 text-center">
+      <label className="flex aspect-[16/10] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line bg-background text-center">
         <ImagePlus className="h-8 w-8 text-lime" aria-hidden />
         <span className="font-semibold">{addLabel}</span>
         <input
@@ -151,8 +155,8 @@ function RecipeHero({
     );
   }
   return (
-    <div className="relative">
-      <img src={src} alt={alt} className="aspect-[4/3] w-full rounded-2xl object-cover" />
+    <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-background">
+      <img src={src} alt={alt} className="h-full w-full object-cover" />
       <div className="absolute inset-x-3 bottom-3 flex gap-2">
         <PhotoPicker label={changeLabel} onFile={onFile} />
         <button type="button" className={`${buttonDanger} bg-surface/90`} onClick={onRemove}>
@@ -311,7 +315,7 @@ export function RecetasView() {
         <QuickCard
           key={recipe.id}
           title={recipe.nombre}
-          kicker={`${meals(recipe.tipo_comida)} · ${recipe.tiempo_min} ${common("minutes")}${methods ? ` · ${methods}` : ""}${sharedIds.has(recipe.id) ? ` · ${t("sharedBadge")}` : ""}`}
+          kicker={`${recipe.tiempo_min} ${common("minutes")}${methods ? ` · ${methods}` : ""}`}
           kcal={Math.round(totals.kcal)}
           image={recipe.imagen_url}
           mealType={recipe.tipo_comida}
@@ -337,6 +341,7 @@ export function RecetasView() {
       lower.includes("recetas_globales") ||
       lower.includes("origen_receta") ||
       lower.includes("imagen_url") ||
+      lower.includes("enlace") ||
       lower.includes("ingredientes_globales")
     ) {
       return t("missingShare");
@@ -646,7 +651,6 @@ export function RecetasView() {
     <div>
       <PageHeader
         title={t("title")}
-        subtitle={t("subtitle")}
         action={
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <button type="button" className={`${buttonPrimary} w-full sm:w-auto`} onClick={() => setAiOpen(true)}>
@@ -705,7 +709,7 @@ export function RecetasView() {
           />
         ))}
       </div>
-      {loading ? <p className={mutedText}>{common("loading")}</p> : null}
+      {loading ? <ListSkeleton columns label={common("loading")} /> : null}
       {!loading && recipes.length === 0 ? <EmptyState>{t("emptyLibrary")}</EmptyState> : null}
       {!loading && recipes.length > 0 && visible.length === 0 ? (
         <EmptyState>{searching ? t("noResults") : methodFilter !== "all" ? t("emptyCook") : t("empty")}</EmptyState>
@@ -723,7 +727,7 @@ export function RecetasView() {
       {!loading && visible.length > 0 && filter !== "all" ? (
         <div className="grid gap-2 sm:grid-cols-2">{recipeCards(visible)}</div>
       ) : null}
-      {viewing ? (
+      {viewing && !shoppingPick ? (
         <Modal
           title={viewing.nombre}
           onClose={() => setViewing(null)}
@@ -745,7 +749,6 @@ export function RecetasView() {
               >
                 {sharedIds.has(viewing.id) ? t("updateShare") : t("share")}
               </button>
-              <p className="text-center text-sm text-muted">{t("shoppingHint")}</p>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -777,7 +780,6 @@ export function RecetasView() {
               {viewing.metodos_coccion.length > 0
                 ? ` · ${formatCookMethods(viewing.metodos_coccion, cookMethods)}`
                 : ""}
-              {sharedIds.has(viewing.id) ? ` · ${t("sharedBadge")}` : ""}
             </p>
             <RecipeHero
               src={viewing.imagen_url}
@@ -788,6 +790,7 @@ export function RecetasView() {
               onFile={(file) => void setRecipeImage(viewing, file)}
               onRemove={() => void setRecipeImage(viewing, null)}
             />
+            <RecipeSource url={viewing.enlace} />
             {viewingTotals ? (
               <MacroLine
                 kcal={Math.round(viewingTotals.kcal)}
@@ -813,7 +816,6 @@ export function RecetasView() {
                 <StepSheet steps={viewing.preparacion} />
               </div>
             </section>
-            <p className="text-sm text-muted">{t("shareHint")}</p>
             {error ? <p className={errorText}>{error}</p> : null}
           </div>
         </Modal>
@@ -850,7 +852,6 @@ export function RecetasView() {
           }
         >
           <div className="space-y-3">
-            <p className="text-sm text-muted">{t("shoppingPickHint")}</p>
             <ul className="overflow-hidden rounded-2xl border border-line bg-background">
               {shoppingPick.map((item) => (
                 <li key={item.key} className="border-t border-line first:border-t-0">
@@ -935,7 +936,6 @@ export function RecetasView() {
             <div className="grid gap-2">
               <span className="text-sm font-semibold text-ink">{t("photo")}</span>
               <RecipePhoto src={draftPreview} alt={draft.nombre || t("photo")} />
-              <p className="text-sm text-muted">{t("photoHint")}</p>
               <div className="flex flex-wrap gap-2">
                 <PhotoPicker label={draftPreview ? t("changePhoto") : t("addPhoto")} onFile={pickDraftPhoto} />
                 {draftPreview ? (

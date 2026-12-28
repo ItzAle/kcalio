@@ -4,7 +4,7 @@ export default function GlobalError({ reset }: { error: Error; reset: () => void
   return (
     <html lang="es">
       <body style={{ fontFamily: "sans-serif", padding: "2rem", background: "#0b0e0b", color: "#f4f7f0" }}>
-        <p style={{ fontSize: "1.75rem", fontWeight: 700 }}>KCalio no pudo cargarse. / KCalio could not load.</p>
+        <p style={{ fontSize: "1.75rem", fontWeight: 700 }}>FATFIT no pudo cargarse. / FATFIT could not load.</p>
         <button
           type="button"
           onClick={reset}

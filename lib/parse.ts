@@ -212,6 +212,7 @@ export function parseReceta(value: unknown): Receta | null {
     ingredientes: parseIngredients(record.ingredientes),
     preparacion: steps,
     imagen_url: asHttpUrl(record.imagen_url),
+    enlace: asHttpUrl(record.enlace),
     created_at: asString(record.created_at),
   };
 }

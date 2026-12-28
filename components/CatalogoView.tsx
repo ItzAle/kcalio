@@ -7,6 +7,7 @@ import {
   EmptyState,
   Field,
   MacroLine,
+  CardGridSkeleton,
   Modal,
   PageHeader,
   Status,
@@ -17,7 +18,6 @@ import {
   errorText,
   eyebrowClass,
   inputClass,
-  mutedText,
 } from "@/components/ui";
 import { DATA_EVENT, notifyDataChanged } from "@/lib/events";
 import { parseProductos } from "@/lib/parse";
@@ -164,7 +164,6 @@ export function CatalogoView() {
     <div>
       <PageHeader
         title={t("title")}
-        subtitle={t("subtitle")}
         action={
           <button type="button" className={`${buttonPrimary} w-full sm:w-auto`} onClick={openCreate}>
             {t("addFood")}
@@ -195,7 +194,7 @@ export function CatalogoView() {
           ))}
         </select>
       </div>
-      {loading ? <p className={mutedText}>{common("loading")}</p> : null}
+      {loading ? <CardGridSkeleton count={4} cols={2} label={common("loading")} /> : null}
       {!loading && visible.length === 0 ? <EmptyState>{t("noResults")}</EmptyState> : null}
       <div className="grid gap-3 sm:grid-cols-2">
         {visible.map((item) => (

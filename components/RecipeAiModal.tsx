@@ -484,8 +484,6 @@ export function RecipeAiModal({
         <GeneratePulse label={working === "create" ? t("aiGenerating") : t("aiRecommending")} />
       ) : step === "brief" ? (
         <div className="grid gap-5">
-          <p className={mutedText}>{t("aiIntro")}</p>
-          <p className={mutedText}>{t("aiProfileHint")}</p>
           <section>
             <SectionLabel>{t("aiQuestionMeal")}</SectionLabel>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -506,15 +504,12 @@ export function RecipeAiModal({
         </div>
       ) : (
         <div className="grid gap-5">
-          <p className={mutedText}>{t("aiIngredientsHint", { meal: meals(meal) })}</p>
           {selected.length > 0 ? (
             <section>
               <SectionLabel>{t("aiSelected", { count: selected.length })}</SectionLabel>
               {chips(selected)}
             </section>
-          ) : (
-            <p className={mutedText}>{t("aiNoneSelected")}</p>
-          )}
+          ) : null}
           <button
             type="button"
             className={buttonSecondary}

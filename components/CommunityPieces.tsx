@@ -1,6 +1,6 @@
 "use client";
 
-import { ThumbsUp } from "lucide-react";
+import { ChevronRight, ThumbsUp } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   IngredientSheet,
@@ -11,6 +11,7 @@ import {
   eyebrowClass,
   formatCookMethods,
 } from "@/components/ui";
+import { RecipeSource } from "@/components/RecipeSource";
 import { formatDateTime, formatNumber, formatRelativeTime } from "@/lib/format";
 import { Link } from "@/i18n/navigation";
 import { recipeTotals } from "@/lib/nutrition";
@@ -47,7 +48,7 @@ export function CommunityRecipeCard({
 
   return (
     <article className="rounded-2xl border border-line bg-surface shadow-card">
-      <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 p-2.5 text-left">
+      <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 p-2.5 text-left transition hover:bg-background">
         {recipe.imagen_url ? (
           <img src={recipe.imagen_url} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
         ) : (
@@ -68,6 +69,7 @@ export function CommunityRecipeCard({
             {formatNumber(Math.round(totals.kcal), locale, 0)} {common("kcal")}
           </span>
         </span>
+        <ChevronRight className="h-5 w-5 shrink-0 text-muted" aria-hidden />
       </button>
       <div className="flex items-center justify-between gap-3 px-2.5 pb-2.5">
         <div className="min-w-0">
@@ -173,6 +175,7 @@ export function CommunityRecipeModal({
         {recipe.imagen_url ? (
           <img src={recipe.imagen_url} alt={recipe.nombre} className="aspect-[4/3] w-full rounded-2xl object-cover" />
         ) : null}
+        <RecipeSource url={recipe.enlace} />
         <MacroLine
           kcal={Math.round(totals.kcal)}
           proteinas={totals.proteinas}

@@ -8,6 +8,7 @@ import { GymShell } from "@/components/GymShell";
 import {
   EmptyState,
   Field,
+  ListSkeleton,
   Modal,
   PageHeader,
   Status,
@@ -16,7 +17,6 @@ import {
   buttonSecondary,
   cardClass,
   inputClass,
-  mutedText,
 } from "@/components/ui";
 import { Link } from "@/i18n/navigation";
 import { gymCatalogLabel } from "@/lib/gym-labels";
@@ -216,7 +216,6 @@ export function GymRoutineEditor({
     <GymShell>
       <PageHeader
         title={routine?.nombre || t("editRoutine")}
-        subtitle={t("subtitle")}
         action={
           <div className="flex flex-wrap gap-2">
             <Link href={`/gym/workout/${routineId}`} className={buttonPrimary}>
@@ -232,7 +231,7 @@ export function GymRoutineEditor({
       />
       <Status>{status}</Status>
       {error ? <p className="mb-4 text-sm font-medium text-danger">{error}</p> : null}
-      {loading ? <p className={mutedText}>{common("loading")}</p> : null}
+      {loading ? <ListSkeleton label={common("loading")} /> : null}
       {!loading ? (
         <>
           <Field label={t("routineName")}>

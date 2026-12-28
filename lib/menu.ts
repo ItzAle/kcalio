@@ -77,6 +77,7 @@ export function recipesFromRows(value: unknown) {
         ingredientes,
         preparacion: steps,
         imagen_url: asHttpUrl(record.imagen_url),
+        enlace: asHttpUrl(record.enlace),
         created_at: typeof record.created_at === "string" ? record.created_at : "",
       } satisfies Receta,
     ];
