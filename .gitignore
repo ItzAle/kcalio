@@ -39,6 +39,3 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-
-# exercise GIFs downloaded by scripts/sync-exercises.mjs
-/public/exercises/*.gif
