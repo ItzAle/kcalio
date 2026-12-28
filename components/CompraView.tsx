@@ -8,7 +8,7 @@ import {
   CategorySelect,
   EmptyState,
   Field,
-  FilterChip,
+  ListSkeleton,
   PageHeader,
   SectionLabel,
   Status,
@@ -19,15 +19,12 @@ import {
   cardClass,
   errorText,
   inputClass,
-  mutedText,
 } from "@/components/ui";
 import { DATA_EVENT, notifyDataChanged } from "@/lib/events";
 import { formatEuro, formatNumber } from "@/lib/format";
 import { parseLista } from "@/lib/parse";
 import { createClient } from "@/lib/supabase/client";
 import { CATEGORIES, UNITS, type Category, type ListaCompraItem, type Unit } from "@/lib/types";
-
-type ListFilter = "all" | "pending" | "bought";
 
 function formatAmount(value: number, locale: string) {
   return formatNumber(value, locale, Number.isInteger(value) ? 0 : 1);
@@ -53,7 +50,6 @@ export function CompraView() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<ListFilter>("all");
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftQty, setDraftQty] = useState("");
@@ -116,23 +112,13 @@ export function CompraView() {
     () => items.filter((item) => matchesQuery(item, normalizedQuery, locale)),
     [items, locale, normalizedQuery],
   );
-  const pendingItems = visibleItems.filter((item) => !item.comprado);
-  const boughtItems = visibleItems.filter((item) => item.comprado);
-  const showPending = filter !== "bought";
-  const showBought = filter !== "pending";
-  const visiblePending = showPending ? pendingItems : [];
-  const visibleBought = showBought ? boughtItems : [];
+  const visiblePending = visibleItems.filter((item) => !item.comprado);
+  const visibleBought = visibleItems.filter((item) => item.comprado);
   const visibleSelectableIds = [...visiblePending, ...visibleBought].map((item) => item.id);
   const selectedCount = items.filter((item) => selectedIds.has(item.id)).length;
   const allVisibleSelected =
     visibleSelectableIds.length > 0 && visibleSelectableIds.every((id) => selectedIds.has(id));
   const noVisible = visiblePending.length === 0 && visibleBought.length === 0;
-  const emptyVisibleMessage =
-    normalizedQuery || (filter === "all" && items.length > 0)
-      ? t("noMatch")
-      : filter === "bought"
-        ? t("emptyCart")
-        : t("allBought");
 
   async function addItem() {
     const amount = Number(cantidad.replace(",", "."));
@@ -405,9 +391,11 @@ export function CompraView() {
         )}
         {item.precio_estimado !== null ? (
           <div className="mt-2 flex items-start gap-2">
-            {item.imagen_producto ? (
-              <img src={item.imagen_producto} alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover" />
-            ) : null}
+            <span className="block h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-background">
+              {item.imagen_producto ? (
+                <img src={item.imagen_producto} alt="" className="h-10 w-10 object-cover" />
+              ) : null}
+            </span>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-ink">{formatEuro(item.precio_estimado, locale)}</p>
               <p className="break-words text-xs text-muted">
@@ -537,25 +525,19 @@ export function CompraView() {
 
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <PageHeader title={t("title")} />
       <Status>{status}</Status>
       {error ? <p className={`mb-4 ${errorText}`}>{error}</p> : null}
 
-      {loading ? <p className={mutedText}>{common("loading")}</p> : null}
+      {loading ? <ListSkeleton label={common("loading")} /> : null}
 
       {!loading && items.length === 0 ? <EmptyState>{t("empty")}</EmptyState> : null}
 
       {!loading && items.length > 0 ? (
         <section className={`${cardClass} mb-4`}>
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className="font-display text-5xl font-bold leading-none">{formatNumber(pendingCount, locale)}</p>
-              <p className="mt-2 text-sm font-semibold text-muted">{t("toBuy")}</p>
-            </div>
-            <p className="text-sm font-semibold text-muted">
-              {t("progress", { pending: pendingCount, bought: boughtCount })}
-            </p>
-          </div>
+          <p className="text-sm font-semibold text-muted">
+            {t("progress", { pending: pendingCount, bought: boughtCount })}
+          </p>
           <div
             className="mt-4 h-2 overflow-hidden rounded-full bg-background"
             role="progressbar"
@@ -569,43 +551,7 @@ export function CompraView() {
               style={{ width: `${Math.round(progress * 100)}%` }}
             />
           </div>
-          <p className="mt-4 text-sm leading-relaxed text-muted">{t("hintCheck")}</p>
-          <p className="mt-1 text-sm leading-relaxed text-muted">{t("hintClear")}</p>
           {pendingCount === 0 ? <p className="mt-3 text-sm font-semibold text-kcal">{t("allBought")}</p> : null}
-          {boughtCount > 0 && !selecting ? (
-            <button
-              type="button"
-              className={`${pendingCount === 0 ? buttonPrimary : buttonSecondary} mt-4 w-full sm:w-auto sm:self-start`}
-              onClick={() => void clearBought()}
-            >
-              {t("clearBought")}
-            </button>
-          ) : null}
-        </section>
-      ) : null}
-
-      {!loading && pricedItems.length > 0 ? (
-        <section className={`${cardClass} mb-4`}>
-          <p className="text-sm font-semibold text-muted">{t("estimatedTotal")}</p>
-          <p className="mt-1 font-display text-4xl font-bold leading-none text-kcal">
-            {formatEuro(estimatedTotal, locale)}
-          </p>
-          <p className="mt-2 text-sm text-muted">{t("estimatedHint")}</p>
-          <p className="mt-1 text-sm font-semibold text-muted">
-            {t("estimatedCount", { count: pricedItems.length })}
-          </p>
-          <ul className="mt-3 space-y-1">
-            {Object.entries(estimatedByStore).map(([store, amount]) => (
-              <li key={store} className="flex items-center justify-between gap-3 text-sm">
-                <span className="font-semibold">
-                  {supermarketLabel(store, t("manualPrice"), (key) =>
-                    t.has(`stores.${key}`) ? t(`stores.${key}`) : "",
-                  )}
-                </span>
-                <span>{formatEuro(amount, locale)}</span>
-              </li>
-            ))}
-          </ul>
         </section>
       ) : null}
 
@@ -623,11 +569,6 @@ export function CompraView() {
                   onChange={(event) => setQuery(event.target.value)}
                 />
               </label>
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                <FilterChip active={filter === "all"} label={t("filterAll")} onClick={() => setFilter("all")} />
-                <FilterChip active={filter === "pending"} label={t("toBuy")} onClick={() => setFilter("pending")} />
-                <FilterChip active={filter === "bought"} label={t("inCart")} onClick={() => setFilter("bought")} />
-              </div>
               {selecting ? (
                 <div className={`${cardClass} flex flex-col gap-2`}>
                   <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -714,7 +655,7 @@ export function CompraView() {
         </form>
       ) : null}
 
-      {!loading && items.length > 0 && noVisible ? <EmptyState>{emptyVisibleMessage}</EmptyState> : null}
+      {!loading && items.length > 0 && noVisible ? <EmptyState>{t("noMatch")}</EmptyState> : null}
 
       {!loading && visiblePending.length > 0 ? (
         <section className="mb-8">
@@ -747,6 +688,43 @@ export function CompraView() {
             <SectionLabel>{t("inCart")}</SectionLabel>
           </h2>
           <ul className="space-y-2">{visibleBought.map(renderRow)}</ul>
+        </section>
+      ) : null}
+
+      {!loading && (pricedItems.length > 0 || (boughtCount > 0 && !selecting)) ? (
+        <section className={`${pricedItems.length > 0 ? cardClass : ""} mt-8`}>
+          {pricedItems.length > 0 ? (
+            <>
+              <p className="text-sm font-semibold text-muted">{t("estimatedTotal")}</p>
+              <p className="mt-1 font-display text-4xl font-bold leading-none text-kcal">
+                {formatEuro(estimatedTotal, locale)}
+              </p>
+              <p className="mt-2 text-sm font-semibold text-muted">
+                {t("estimatedCount", { count: pricedItems.length })}
+              </p>
+              <ul className="mt-3 space-y-1">
+                {Object.entries(estimatedByStore).map(([store, amount]) => (
+                  <li key={store} className="flex items-center justify-between gap-3 text-sm">
+                    <span className="font-semibold">
+                      {supermarketLabel(store, t("manualPrice"), (key) =>
+                        t.has(`stores.${key}`) ? t(`stores.${key}`) : "",
+                      )}
+                    </span>
+                    <span>{formatEuro(amount, locale)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {boughtCount > 0 && !selecting ? (
+            <button
+              type="button"
+              className={`${buttonPrimary} ${pricedItems.length > 0 ? "mt-4" : ""} w-full`}
+              onClick={() => void clearBought()}
+            >
+              {t("clearBought")}
+            </button>
+          ) : null}
         </section>
       ) : null}
 

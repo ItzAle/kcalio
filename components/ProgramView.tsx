@@ -9,6 +9,7 @@ import {
   Field,
   FilterChip,
   MacroLine,
+  ListSkeleton,
   PageHeader,
   Status,
   buttonPrimary,
@@ -643,7 +644,7 @@ export function ProgramView({ fecha, exercises }: { fecha: string; exercises: Ex
   }
 
   if (loading) {
-    return <p className={mutedText}>{common("loading")}</p>;
+    return <ListSkeleton label={common("loading")} />;
   }
 
   if (saved && !editing && !draft) {
@@ -654,7 +655,6 @@ export function ProgramView({ fecha, exercises }: { fecha: string; exercises: Ex
       <div className="min-w-0">
         <PageHeader
           title={t("title")}
-          subtitle={t("subtitle")}
           action={
             <button type="button" className={buttonPrimary} onClick={() => setEditing(true)}>
               {t("regenerate")}
@@ -721,7 +721,7 @@ export function ProgramView({ fecha, exercises }: { fecha: string; exercises: Ex
 
   return (
     <div className="min-w-0">
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <PageHeader title={t("title")} />
       <p className={`mb-4 text-sm ${mutedText}`}>{t("disclaimer")}</p>
       <Status>{status}</Status>
       {error ? <p className={`mb-4 ${errorText}`}>{error}</p> : null}

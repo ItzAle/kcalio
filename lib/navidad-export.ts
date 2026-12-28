@@ -35,7 +35,7 @@ export async function buildNavidadWorkbook(
 ) {
   const ExcelJS = (await import("exceljs")).default;
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "KCalio";
+  workbook.creator = "FATFIT";
 
   const shoppingSheet = workbook.addWorksheet(labels.sheetShopping);
   shoppingSheet.columns = [
@@ -124,7 +124,7 @@ export async function downloadNavidadExcel(
   dishes: NavidadPlato[],
   shopping: NavidadCompraItem[],
   labels: NavidadExcelLabels,
-  filename = "kcalio-navidad.xlsx",
+  filename = "fatfit-navidad.xlsx",
 ) {
   const workbook = await buildNavidadWorkbook(dishes, shopping, labels);
   const buffer = await workbook.xlsx.writeBuffer();

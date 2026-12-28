@@ -44,6 +44,7 @@ export type CommunityRecipe = {
   preparacion: string[];
   ingredientes: Ingredient[];
   imagen_url: string | null;
+  enlace: string | null;
   created_at: string;
 };
 
@@ -132,6 +133,7 @@ export function parseCommunityRecipes(value: unknown): CommunityRecipe[] {
         preparacion,
         ingredientes: parseIngredients(record.ingredientes),
         imagen_url: asHttpUrl(record.imagen_url),
+        enlace: asHttpUrl(record.enlace),
         created_at: createdAt,
       },
     ];

@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { GeneratePulse } from "@/components/GeneratePulse";
@@ -8,6 +9,7 @@ import {
   EmptyState,
   Field,
   FilterChip,
+  ListSkeleton,
   MacroLine,
   PageHeader,
   SectionLabel,
@@ -349,7 +351,6 @@ export function PlanView({ fecha }: { fecha: string }) {
       <div>
         <PageHeader
           title={t("title")}
-          subtitle={t("subtitle")}
           action={
             <button type="button" className={`${buttonPrimary} w-full sm:w-auto`} onClick={startNew}>
               {t("newPlan")}
@@ -370,7 +371,7 @@ export function PlanView({ fecha }: { fecha: string }) {
           onError={setWeekError}
           onStatus={setStatus}
         />
-        {loadingPlans ? <p className={mutedText}>{common("loading")}</p> : null}
+        {loadingPlans ? <ListSkeleton label={common("loading")} /> : null}
         {!loadingPlans && plans.length === 0 ? <EmptyState>{t("emptyPlans")}</EmptyState> : null}
         {!loadingPlans && plans.length > 0 ? (
           <p className={`mb-3 ${mutedText}`}>{t("savedPlansHint")}</p>
@@ -381,8 +382,9 @@ export function PlanView({ fecha }: { fecha: string }) {
             return (
               <article
                 key={plan.id}
-                className={`${cardClass} cursor-grab active:cursor-grabbing`}
+                className={`${cardClass} cursor-pointer transition hover:bg-background active:cursor-grabbing`}
                 draggable
+                onClick={() => openPlan(plan)}
                 onDragStart={(event) => {
                   const payload = encodePlanDrag(plan.id, null);
                   event.dataTransfer.setData("application/x-kcalio-plan", payload);
@@ -390,11 +392,16 @@ export function PlanView({ fecha }: { fecha: string }) {
                   event.dataTransfer.effectAllowed = "copyMove";
                 }}
               >
-                <p className={eyebrowClass}>
-                  {plan.created_at.slice(0, 10)} · {t("mealsLine", { count: meals.length })}
-                </p>
-                <h2 className="mt-2 break-words font-display text-3xl font-bold leading-tight">{plan.nombre}</h2>
-                <p className={`mt-2 ${mutedText}`}>{t("kcalLine", { kcal: formatNumber(plan.objetivo_kcal, locale) })}</p>
+                <div className="flex items-start gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className={eyebrowClass}>
+                      {plan.created_at.slice(0, 10)} · {t("mealsLine", { count: meals.length })}
+                    </p>
+                    <h2 className="mt-2 break-words font-display text-3xl font-bold leading-tight">{plan.nombre}</h2>
+                    <p className={`mt-2 ${mutedText}`}>{t("kcalLine", { kcal: formatNumber(plan.objetivo_kcal, locale) })}</p>
+                  </div>
+                  <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-muted" aria-hidden />
+                </div>
                 <ul className="mt-3 space-y-1 text-sm">
                   {meals.map((meal) => {
                     const comida = plan.comidas_seleccionadas[meal];
@@ -406,20 +413,15 @@ export function PlanView({ fecha }: { fecha: string }) {
                     );
                   })}
                 </ul>
-                <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                  <button
-                    type="button"
-                    draggable={false}
-                    className={`${buttonPrimary} w-full sm:w-auto`}
-                    onClick={() => openPlan(plan)}
-                  >
-                    {t("openPlan")}
-                  </button>
+                <div className="mt-4">
                   <button
                     type="button"
                     draggable={false}
                     className={`${buttonDanger} w-full sm:w-auto`}
-                    onClick={() => void removePlan(plan)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void removePlan(plan);
+                    }}
                   >
                     {t("deletePlan")}
                   </button>
@@ -436,7 +438,7 @@ export function PlanView({ fecha }: { fecha: string }) {
 
   return (
     <div>
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <PageHeader title={t("title")} />
       <button
         type="button"
         className={`${buttonSecondary} mb-4 w-full sm:w-auto`}
@@ -474,7 +476,6 @@ export function PlanView({ fecha }: { fecha: string }) {
             />
           ))}
         </div>
-        <p className={`mt-4 ${mutedText}`}>{t("defaultHint")}</p>
         <h2 className="mb-3 mt-5 font-display text-2xl font-bold">{t("distribution")}</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {activeMeals.map((meal) => (

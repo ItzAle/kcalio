@@ -136,7 +136,6 @@ export async function LandingView() {
             <Link href="/registro" className={`${buttonPrimary} mt-8 sm:min-w-48`}>
               {t("ctaButton")}
             </Link>
-            <p className="mx-auto mt-4 max-w-lg text-sm text-muted">{t("ctaNote")}</p>
           </div>
         </LandingReveal>
       </section>

@@ -127,7 +127,7 @@ export function GymExercisesView({ exercises }: { exercises: Exercise[] }) {
 
   return (
     <GymShell>
-      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      <PageHeader title={t("title")} />
       <Status>{status}</Status>
       {error ? <p className="mb-4 text-sm font-medium text-danger">{error}</p> : null}
       {exercises.length === 0 ? <EmptyState>{t("emptyCatalog")}</EmptyState> : null}
@@ -225,72 +225,80 @@ export function GymExercisesView({ exercises }: { exercises: Exercise[] }) {
 
       {selected ? (
         <Modal
-          title={exerciseName(selected, locale)}
+          title={pickRoutine ? t("chooseRoutine") : exerciseName(selected, locale)}
           onClose={() => {
+            if (pickRoutine) {
+              setPickRoutine(false);
+              return;
+            }
             setSelected(null);
-            setPickRoutine(false);
           }}
-          wide
+          wide={!pickRoutine}
           footer={
-            <button type="button" className={`${buttonPrimary} w-full`} onClick={() => setPickRoutine(true)}>
-              {t("addToRoutine")}
-            </button>
+            pickRoutine ? undefined : (
+              <button type="button" className={`${buttonPrimary} w-full`} onClick={() => setPickRoutine(true)}>
+                {t("addToRoutine")}
+              </button>
+            )
           }
         >
-          <div className="flex aspect-square items-center justify-center overflow-hidden rounded-2xl bg-background sm:aspect-[16/10]">
-            <ExerciseGif
-              src={selected.gif}
-              alt={exerciseName(selected, locale)}
-              className="h-full w-full object-contain"
-            />
-          </div>
-          <dl className="mt-4 grid gap-3 text-sm">
-            <div>
-              <dt className="font-semibold">{t("primaryMuscle")}</dt>
-              <dd className="text-muted">
-                {selected.targetMuscles.map((muscle) => gymCatalogLabel(t, "muscles", muscle)).join(", ")}
-              </dd>
-            </div>
-            <div>
-              <dt className="font-semibold">{t("secondaryMuscles")}</dt>
-              <dd className="text-muted">
-                {selected.secondaryMuscles.length > 0
-                  ? selected.secondaryMuscles.map((muscle) => gymCatalogLabel(t, "muscles", muscle)).join(", ")
-                  : "—"}
-              </dd>
-            </div>
-            <div>
-              <dt className="font-semibold">{t("equipment")}</dt>
-              <dd className="text-muted">
-                {selected.equipments.map((item) => gymCatalogLabel(t, "equipments", item)).join(", ")}
-              </dd>
-            </div>
-          </dl>
-          <h3 className="mt-5 font-display text-2xl font-bold">{t("instructions")}</h3>
-          <ol className="mt-3 list-decimal space-y-2 pl-5 text-base">
-            {exerciseInstructions(selected, locale).map((step, index) => (
-              <li key={`${selected.id}-${index}`}>{stripInstructionPrefix(step)}</li>
-            ))}
-          </ol>
-        </Modal>
-      ) : null}
-
-      {pickRoutine && selected ? (
-        <Modal title={t("chooseRoutine")} onClose={() => setPickRoutine(false)}>
-          {routines.length === 0 ? <EmptyState>{t("noRoutines")}</EmptyState> : null}
-          <ul className="grid gap-2">
-            {routines.map((routine) => (
-              <li key={routine.id}>
-                <button
-                  type="button"
-                  className={`${buttonSecondary} w-full justify-start`}
-                  onClick={() => void addToRoutine(routine.id)}
-                >
-                  {routine.nombre}
-                </button>
-              </li>
-            ))}
-          </ul>
+          {pickRoutine ? (
+            routines.length === 0 ? (
+              <EmptyState>{t("noRoutines")}</EmptyState>
+            ) : (
+              <ul className="grid gap-2">
+                {routines.map((routine) => (
+                  <li key={routine.id}>
+                    <button
+                      type="button"
+                      className={`${buttonSecondary} w-full justify-start`}
+                      onClick={() => void addToRoutine(routine.id)}
+                    >
+                      {routine.nombre}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : (
+            <>
+              <div className="flex aspect-square items-center justify-center overflow-hidden rounded-2xl bg-background sm:aspect-[16/10]">
+                <ExerciseGif
+                  src={selected.gif}
+                  alt={exerciseName(selected, locale)}
+                  className="h-full w-full object-contain"
+                />
+              </div>
+              <dl className="mt-4 grid gap-3 text-sm">
+                <div>
+                  <dt className="font-semibold">{t("primaryMuscle")}</dt>
+                  <dd className="text-muted">
+                    {selected.targetMuscles.map((muscle) => gymCatalogLabel(t, "muscles", muscle)).join(", ")}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-semibold">{t("secondaryMuscles")}</dt>
+                  <dd className="text-muted">
+                    {selected.secondaryMuscles.length > 0
+                      ? selected.secondaryMuscles.map((muscle) => gymCatalogLabel(t, "muscles", muscle)).join(", ")
+                      : "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-semibold">{t("equipment")}</dt>
+                  <dd className="text-muted">
+                    {selected.equipments.map((item) => gymCatalogLabel(t, "equipments", item)).join(", ")}
+                  </dd>
+                </div>
+              </dl>
+              <h3 className="mt-5 font-display text-2xl font-bold">{t("instructions")}</h3>
+              <ol className="mt-3 list-decimal space-y-2 pl-5 text-base">
+                {exerciseInstructions(selected, locale).map((step, index) => (
+                  <li key={`${selected.id}-${index}`}>{stripInstructionPrefix(step)}</li>
+                ))}
+              </ol>
+            </>
+          )}
         </Modal>
       ) : null}
     </GymShell>

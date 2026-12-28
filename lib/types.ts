@@ -190,6 +190,7 @@ export type Receta = {
   ingredientes: Ingredient[];
   preparacion: string[];
   imagen_url: string | null;
+  enlace: string | null;
   created_at: string;
 };
 

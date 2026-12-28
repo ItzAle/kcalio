@@ -36,6 +36,7 @@ export async function shareRecipe(
     preparacion: recipe.preparacion.map((step) => step.trim()).filter(Boolean),
     locale,
     imagen_url: recipe.imagen_url,
+    enlace: recipe.enlace,
     origen_receta_id: recipe.id,
   };
 

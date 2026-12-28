@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   EmptyState,
+  ListSkeleton,
   Modal,
   buttonDanger,
   buttonPrimary,
@@ -240,8 +241,7 @@ export function PlanWeekCalendar({
           </button>
         </div>
       </div>
-      <p className={`mb-4 ${mutedText}`}>{t("weekHint")}</p>
-      {loading ? <p className={`mb-4 ${mutedText}`}>{common("loading")}</p> : null}
+      {loading ? <div className="mb-4"><ListSkeleton rows={1} label={common("loading")} /></div> : null}
       <div className="grid gap-3 lg:grid-cols-7">
         {days.map((fecha) => {
           const assignment = assignmentByDate.get(fecha);

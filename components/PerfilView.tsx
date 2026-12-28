@@ -1,12 +1,14 @@
 "use client";
 
-import { MapPin, Pencil, ThumbsUp } from "lucide-react";
+import { ChevronRight, MapPin, Pencil, ThumbsUp } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CommunityRecipeModal } from "@/components/CommunityPieces";
 import {
+  CardGridSkeleton,
   EmptyState,
   Field,
+  ListSkeleton,
   FilterChip,
   Modal,
   buttonPrimary,
@@ -520,7 +522,6 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
     return (
       <div className={`${cardClass} mx-auto max-w-lg text-center`}>
         <p className="break-words font-display text-3xl font-bold sm:text-4xl">@{requested || username}</p>
-        <p className="mt-2 text-base text-muted">{t("subtitle")}</p>
         <div className="mt-6">
           <EmptyState>{t("notFound")}</EmptyState>
         </div>
@@ -566,7 +567,7 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
     <div className="mx-auto w-full max-w-4xl">
       {error && !editing ? <p className={`mb-4 ${errorText}`}>{error}</p> : null}
       {notice ? <p className="mb-4 text-sm font-semibold text-kcal">{notice}</p> : null}
-      {loading ? <p className={mutedText}>{common("loading")}</p> : null}
+      {loading ? <CardGridSkeleton media cols={2} label={common("loading")} /> : null}
       {!loading && profileId ? (
         <>
           <section className={`${cardClass} overflow-hidden p-0`}>
@@ -763,12 +764,9 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
           <section className="mt-8">
             <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
               <h2 className="break-words font-display text-3xl font-bold leading-tight">{t("recipesTitle")}</h2>
-              <p className="text-sm text-muted">{t("subtitle")}</p>
             </div>
             {visibleRecipes.length === 0 ? (
-              <EmptyState>
-                {t("empty")} {mine ? t("emptyHint") : ""}
-              </EmptyState>
+              <EmptyState>{t("empty")}</EmptyState>
             ) : (
               <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {visibleRecipes.map((recipe) => {
@@ -837,7 +835,6 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
             onSubmit={(event) => void saveName(event, "update")}
             className="flex flex-col gap-5 pb-2"
           >
-            <p className="text-sm text-muted">{t("editHint")}</p>
             {error ? <p className={errorText}>{error}</p> : null}
             <section className="flex flex-col gap-4">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-lime">{t("sectionPublic")}</p>
@@ -864,7 +861,6 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
                   required
                   onChange={(event) => setEditDisplayName(event.target.value)}
                 />
-                <span className="mt-1 block text-sm text-muted">{t("displayNameHint")}</span>
               </label>
               <label className="block text-base">
                 <span className="mb-1.5 block text-sm font-semibold">{t("bio")}</span>
@@ -874,7 +870,6 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
                   value={editBio}
                   onChange={(event) => setEditBio(event.target.value)}
                 />
-                <span className="mt-1 block text-sm text-muted">{t("bioHint")}</span>
               </label>
               <label className="block text-base">
                 <span className="mb-1.5 block text-sm font-semibold">{t("city")}</span>
@@ -933,7 +928,6 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
                 </fieldset>
                 <fieldset>
                   <legend className="mb-2 text-sm font-semibold">{t("allergies")}</legend>
-                  <p className="mb-2 text-sm text-muted">{t("optionalHint")}</p>
                   <div className="flex flex-wrap gap-2">
                     {ALLERGIES.map((item) => (
                       <FilterChip
@@ -947,7 +941,6 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
                 </fieldset>
                 <fieldset>
                   <legend className="mb-2 text-sm font-semibold">{t("preferences")}</legend>
-                  <p className="mb-2 text-sm text-muted">{t("optionalHint")}</p>
                   <div className="flex flex-wrap gap-2">
                     {FOOD_PREFERENCES.map((item) => (
                       <FilterChip
@@ -1041,7 +1034,7 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
       ) : null}
       {peopleKind ? (
         <Modal title={peopleKind === "followers" ? t("followersTitle") : t("followingTitle")} onClose={() => setPeopleKind(null)}>
-          {peopleLoading ? <p className={mutedText}>{common("loading")}</p> : null}
+          {peopleLoading ? <ListSkeleton rows={3} label={common("loading")} /> : null}
           {!peopleLoading && people.length === 0 ? <EmptyState>{t("peopleEmpty")}</EmptyState> : null}
           {people.length > 0 ? (
             <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line">
@@ -1049,18 +1042,19 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
                 <li key={person.user_id}>
                   <Link
                     href={person.username === myUsername ? "/perfil" : `/comunidad/u/${person.username}`}
-                    className="flex items-center gap-3 px-3 py-3"
+                    className="flex items-center gap-3 px-3 py-3 transition hover:bg-background"
                     onClick={() => setPeopleKind(null)}
                   >
-                    <span className="grid h-10 w-10 place-items-center rounded-full bg-lime font-display text-xl font-bold text-lime-ink">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-lime font-display text-xl font-bold text-lime-ink">
                       {(person.display_name || person.username).slice(0, 1).toLocaleUpperCase(locale)}
                     </span>
-                    <span className="min-w-0">
+                    <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{person.display_name || `@${person.username}`}</span>
                       {person.display_name ? (
                         <span className="block truncate text-sm text-muted">@{person.username}</span>
                       ) : null}
                     </span>
+                    <ChevronRight className="h-5 w-5 shrink-0 text-muted" aria-hidden />
                   </Link>
                 </li>
               ))}

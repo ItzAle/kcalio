@@ -5,13 +5,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   EmptyState,
   Field,
+  ListSkeleton,
   PageHeader,
   Status,
   buttonPrimary,
   buttonSecondary,
   cardClass,
   inputClass,
-  mutedText,
 } from "@/components/ui";
 import { ExerciseGif } from "@/components/ExerciseGif";
 import { useRouter } from "@/i18n/navigation";
@@ -273,7 +273,7 @@ export function GymWorkoutView({
     router.push("/gym/history");
   }
 
-  if (loading) return <p className={mutedText}>{common("loading")}</p>;
+  if (loading) return <ListSkeleton label={common("loading")} />;
   if (!routine || !session) return <EmptyState>{error || common("error")}</EmptyState>;
   if (items.length === 0) return <EmptyState>{t("emptyRoutine")}</EmptyState>;
 

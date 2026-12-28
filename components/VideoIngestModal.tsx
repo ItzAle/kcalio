@@ -15,6 +15,7 @@ import {
   inputClass,
 } from "@/components/ui";
 import { normalizeName, pantryItems, type IngestProduct, type IngestRecipe, type IngestResult } from "@/lib/ingest";
+import { recipeSourceUrl } from "@/lib/recipe-link";
 import { publishCommunity } from "@/lib/community";
 import { notifyDataChanged } from "@/lib/events";
 import { rememberIngredients } from "@/lib/pantry";
@@ -263,10 +264,16 @@ export function VideoIngestModal({ onClose }: { onClose: () => void }) {
             knownProducts.get(normalizeName(ingredient.nombre)) ?? ingredient.producto_id,
         })),
         preparacion: result.recipe.preparacion.map((step) => step.trim()).filter(Boolean),
+        enlace: linkMode ? recipeSourceUrl(link) : null,
       });
       if (recipeError) {
+        const message = recipeError.message.toLowerCase();
         setSaving(false);
-        setError(recipeError.message.includes("metodos_coccion") ? recipes("missingCookSchema") : common("error"));
+        setError(
+          message.includes("metodos_coccion") || message.includes("enlace")
+            ? recipes("missingCookSchema")
+            : common("error"),
+        );
         return;
       }
     }
@@ -384,6 +391,9 @@ export function VideoIngestModal({ onClose }: { onClose: () => void }) {
             <p className="mt-1 text-sm text-muted">
               {result.kind === "receta" ? t("kindReceta") : result.kind === "ambos" ? t("kindAmbos") : t("kindCompra")}
             </p>
+            {linkMode && recipeSourceUrl(link) ? (
+              <p className="mt-2 break-all text-sm text-muted">{t("linkSaved", { url: recipeSourceUrl(link) ?? "" })}</p>
+            ) : null}
           </div>
           {nothingDetected ? <p className="text-sm font-semibold text-carbs">{t("noneDetected")}</p> : null}
 
