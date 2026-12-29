@@ -1,6 +1,7 @@
 import createMiddleware from "next-intl/middleware";
 import { type NextRequest, NextResponse } from "next/server";
 import { routing } from "./i18n/routing";
+import { originFromRequest } from "./lib/request-origin";
 import { updateSession } from "./lib/supabase/proxy";
 
 const handleI18n = createMiddleware(routing);
@@ -12,9 +13,14 @@ function splitLocale(pathname: string) {
   return { locale: maybe, rest };
 }
 
+function publicUrl(request: NextRequest, pathname: string) {
+  const url = new URL(pathname, originFromRequest(request));
+  url.search = request.nextUrl.search;
+  return url;
+}
+
 function redirectWithCookies(request: NextRequest, from: NextResponse, pathname: string) {
-  const url = request.nextUrl.clone();
-  url.pathname = pathname;
+  const url = publicUrl(request, pathname);
   const redirectResponse = NextResponse.redirect(url);
   for (const cookie of from.headers.getSetCookie()) {
     redirectResponse.headers.append("set-cookie", cookie);
@@ -27,8 +33,7 @@ function authCallbackRedirect(request: NextRequest, from: NextResponse) {
   const tokenHash = request.nextUrl.searchParams.get("token_hash");
   if (!code && !tokenHash) return null;
 
-  const url = request.nextUrl.clone();
-  url.pathname = tokenHash ? "/auth/confirm" : "/auth/callback";
+  const url = publicUrl(request, tokenHash ? "/auth/confirm" : "/auth/callback");
   if (!url.searchParams.get("next")) {
     const location = splitLocale(request.nextUrl.pathname);
     const nextPath = location
