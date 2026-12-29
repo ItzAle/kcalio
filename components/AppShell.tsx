@@ -14,13 +14,16 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { AccountMenuPanel, isSecondaryPath } from "@/components/AccountMenu";
+import { CookieNotice } from "@/components/CookieNotice";
 import { EmailVerifyBanner } from "@/components/EmailVerifyBanner";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { SiteFooter } from "@/components/SiteFooter";
 import { VideoIngestModal } from "@/components/VideoIngestModal";
 import { buttonPrimary, buttonSecondary } from "@/components/ui";
 import { Link, usePathname } from "@/i18n/navigation";
 import { CLOSE_PAGE_MODALS_EVENT, OPEN_VIDEO_EVENT } from "@/lib/events";
 import { useExitPresence } from "@/lib/presence";
+import { isLegalPath } from "@/lib/site";
 import { createClient } from "@/lib/supabase/client";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
@@ -68,7 +71,10 @@ export function AppShell({
   const menuOpen = menuRoute === routeKey;
   const authRoute = pathname === "/login" || pathname === "/registro";
   const landingRoute = pathname === "/" && !authed;
-  const publicRoute = authRoute || landingRoute;
+  const legalRoute = isLegalPath(pathname);
+  const guestLegal = legalRoute && !authed;
+  const publicRoute = authRoute || landingRoute || guestLegal;
+  const marketingChrome = landingRoute || guestLegal;
   const appChrome = authed && !publicRoute;
   const configured = Boolean(getSupabaseEnv());
   const secondaryActive = isSecondaryPath(pathname, christmasOpen);
@@ -161,7 +167,7 @@ export function AppShell({
       <header className="sticky top-0 z-40 border-b border-line bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div
           className={`mx-auto flex w-full min-w-0 max-w-6xl items-center gap-2 px-3 sm:gap-3 sm:px-4 ${
-            landingRoute ? "min-h-16 flex-wrap py-2" : "min-h-16 py-2"
+            marketingChrome ? "min-h-16 flex-wrap py-2" : "min-h-16 py-2"
           }`}
         >
           <Link href="/" className="shrink-0 font-display text-3xl font-bold leading-none tracking-tight text-ink">
@@ -187,11 +193,11 @@ export function AppShell({
           ) : null}
           <div
             className={`ml-auto flex min-w-0 items-center gap-2 ${
-              landingRoute ? "max-sm:w-full max-sm:flex-wrap max-sm:justify-between" : ""
+              marketingChrome ? "max-sm:w-full max-sm:flex-wrap max-sm:justify-between" : ""
             }`}
           >
             {appChrome ? null : <LanguageSwitcher />}
-            {landingRoute ? (
+            {marketingChrome ? (
               <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
                 <Link
                   href="/login"
@@ -265,6 +271,8 @@ export function AppShell({
           </div>
         )}
       </main>
+      <SiteFooter padForAppNav={appChrome} />
+      <CookieNotice padForAppNav={appChrome} />
       {appChrome ? (
         <nav
           className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-background/95 backdrop-blur md:hidden"

@@ -106,7 +106,10 @@
     "deleteHint": "This removes your profile, recipes, shopping list, and plans. It cannot be undone.",
     "deleteConfirm": "Type DELETE to confirm.",
     "deleteConfig": "SUPABASE_SERVICE_ROLE_KEY is missing on the server, so the account cannot be deleted.",
-    "deletePending": "Deleting…"
+    "deletePending": "Deleting…",
+    "acceptTerms": "I accept the <terms>terms and conditions</terms> and the <privacy>privacy policy</privacy>.",
+    "mustAcceptTerms": "To create an account you need to accept the terms and the privacy policy.",
+    "legalLinks": "By using FATFIT you accept the <terms>terms</terms>, <privacy>privacy policy</privacy>, and <cookies>cookies</cookies>."
   },
   "dashboard": {
     "title": "Home",
@@ -735,6 +738,220 @@
     "ctaButton": "Create account",
     "ctaNote": "Recipes and ingredients show up in the language you choose: Spanish or English.",
     "footer": "Recipes, groceries, and a plan. In your language."
+  },
+  "footer": {
+    "tagline": "Recipes, groceries, and a plan. In your language.",
+    "legal": "Legal",
+    "terms": "Terms and conditions",
+    "privacy": "Privacy",
+    "cookies": "Cookies",
+    "notice": "Legal notice",
+    "help": "Help",
+    "contact": "Contact",
+    "x": "X · @{handle}",
+    "instagram": "Instagram · @{handle}",
+    "rights": "© FATFIT. All rights reserved."
+  },
+  "cookieNotice": {
+    "text": "We use necessary cookies for your session, language, and time zone.",
+    "policy": "See cookie policy",
+    "accept": "Got it"
+  },
+  "help": {
+    "metaTitle": "Help — FATFIT",
+    "metaDescription": "Contact FATFIT by email or on social media.",
+    "eyebrow": "Support",
+    "title": "Help",
+    "intro": "If you have a question about your account, a recipe, or how the site works, write to us. We are also on X and Instagram as FatFitApp.",
+    "emailTitle": "Help email",
+    "emailBody": "Write to {email}. Include the email on your account and a short description of the issue.",
+    "xTitle": "X",
+    "xBody": "Follow us or message us on X as @{handle}.",
+    "instagramTitle": "Instagram",
+    "instagramBody": "Follow us on Instagram as @{handle}.",
+    "faqTitle": "Common questions",
+    "faq1Title": "How do I get back into my account?",
+    "faq1Body": "Sign in with your email and password. If you cannot remember the password or the verification email does not arrive, write to help@fatfit.es.",
+    "faq2Title": "Can I delete my account?",
+    "faq2Body": "Yes. You can delete the account from your profile. This removes the profile, recipes, shopping list, and plans.",
+    "faq3Title": "Are the calorie figures medical advice?",
+    "faq3Body": "No. FATFIT calculates servings and macros to help you organise meals. It does not replace advice from a health professional.",
+    "faq4Title": "Where are the legal texts?",
+    "faq4Body": "The terms, privacy policy, cookie policy, and legal notice are linked in the footer of every page."
+  },
+  "legal": {
+    "eyebrow": "Legal information",
+    "updated": "Last updated: {date}",
+    "updatedDate": "29 December 2026",
+    "related": "Related documents",
+    "termsMetaTitle": "Terms and conditions — FATFIT",
+    "termsMetaDescription": "Terms of use for FATFIT, the recipes, groceries, and meal-plan site.",
+    "termsTitle": "Terms and conditions",
+    "termsIntro": "These terms govern the use of FATFIT at https://fatfit.es. By creating an account or using the service, you accept these conditions.",
+    "termsSections": [
+      {
+        "title": "1. The service",
+        "body": "FATFIT is a web app for organising recipes, a shopping list, a meal plan, and training. You can import recipes from a video, a link, or written text, review them, and save them.\n\nThe service is offered in Spanish and English. The interface language does not depend on the original language of the video or link."
+      },
+      {
+        "title": "2. Account",
+        "body": "You need an account to use personal features. You must provide a valid email, a password, and a username. You are responsible for keeping access secret and for activity on your account.\n\nYou must be at least 14 years old. If you are younger than that, you may not register."
+      },
+      {
+        "title": "3. Acceptable use",
+        "body": "You may use FATFIT for personal cooking, shopping, and planning. You may not use it for unlawful activity, to impersonate someone else, to attack the service, or to extract data automatically without permission.\n\nYou also may not post offensive or illegal content, or content that infringes someone else's rights."
+      },
+      {
+        "title": "4. Your content",
+        "body": "You keep the rights to the recipes, notes, and data you enter. You grant us a limited licence to host, display, and process them in order to provide the service.\n\nIf you publish a recipe in the community, other users can see it, vote on it, and associate it with your public profile: username, display name, bio, and city, if you provided them."
+      },
+      {
+        "title": "5. Artificial intelligence",
+        "body": "Some features use artificial intelligence models to extract recipes, suggest dishes, or help with a training programme. The result is a proposal. You must review it before saving or using it.\n\nThe AI can get ingredients, amounts, steps, or macros wrong. FATFIT does not guarantee that extracted text fully matches the original source."
+      },
+      {
+        "title": "6. Nutrition, health, and exercise",
+        "body": "Calories, macros, servings, and routines are organisation tools. They are not a diagnosis, treatment, or professional medical, dietary, or sports advice.\n\nIf you have an allergy, an illness, or any health condition, consult a qualified professional. You decide what you eat and how you train."
+      },
+      {
+        "title": "7. Prices and supermarkets",
+        "body": "When FATFIT shows supermarket prices or products, that information is indicative and may be outdated or incomplete. Always check price, stock, and allergens with the shop or its website before you buy."
+      },
+      {
+        "title": "8. Intellectual property",
+        "body": "The FATFIT brand, design, code, and original site content belong to their owners. You may not copy or reuse them beyond what the law allows.\n\nRecipes, videos, and third-party pages remain the property of their authors. Importing a link does not transfer those rights to you."
+      },
+      {
+        "title": "9. Availability",
+        "body": "We work to keep FATFIT available, but the service may be interrupted for maintenance, technical faults, or causes outside our control. We may change or remove features when needed."
+      },
+      {
+        "title": "10. Ending or suspending access",
+        "body": "You can stop using FATFIT and delete your account from your profile. We may also suspend or close an account if these terms are breached or if the service is abused."
+      },
+      {
+        "title": "11. Liability",
+        "body": "FATFIT is provided as is. To the extent allowed by law, we are not liable for decisions you make based on recipes, macros, prices, or AI suggestions, or for indirect damages arising from use of the service.\n\nNothing in these terms limits consumer rights that the law grants you on a mandatory basis."
+      },
+      {
+        "title": "12. Governing law",
+        "body": "These terms are governed by Spanish law. If you are a consumer, you may bring proceedings in the courts of your home. You may also use the European online dispute resolution platform."
+      },
+      {
+        "title": "13. Contact",
+        "body": "For questions about these terms, write to help@fatfit.es. You can also find us on X and Instagram as FatFitApp."
+      }
+    ],
+    "privacyMetaTitle": "Privacy policy — FATFIT",
+    "privacyMetaDescription": "How FATFIT processes your personal data.",
+    "privacyTitle": "Privacy policy",
+    "privacyIntro": "This policy explains what personal data FATFIT processes, why it is used, and what rights you have. The controller is FATFIT, contactable at help@fatfit.es.",
+    "privacySections": [
+      {
+        "title": "1. Data we process",
+        "body": "Account data: email address, hashed password, username, and display name.\n\nProfile data: bio, city, and cooking interests, if you provide them. The public profile does not include a photo.\n\nUsage data: recipes, ingredients, pantry, shopping list, meal plans, routines, and workout logs.\n\nNutrition data: goal, diet, allergies, and preferences. This data is used to personalise the plan and is not shown in the community.\n\nTechnical data: session cookies, language, time zone, and logs needed for security and operation."
+      },
+      {
+        "title": "2. Why we use it",
+        "body": "We use your data to create and maintain your account, provide recipes, shopping, planning, and gym features, show your profile if you take part in the community, send verification or service emails, and protect the site against abuse.\n\nWe do not sell your personal data."
+      },
+      {
+        "title": "3. Legal basis",
+        "body": "We process account and usage data because it is necessary to provide the service you request.\n\nNutrition and allergy data is processed because you provide it to personalise the plan. You may choose not to enter allergies or preferences.\n\nTechnical logs are based on our legitimate interest in keeping the site secure and working."
+      },
+      {
+        "title": "4. Recipients",
+        "body": "We use providers that process data on behalf of FATFIT: hosting and database (Supabase) and artificial intelligence services (Google Gemini) to analyse recipes or generate suggestions.\n\nIf you import a video or a link, the service may consult that public source to extract the recipe.\n\nIf you post in the community, other users will see the public information on your profile and the recipes you choose to share."
+      },
+      {
+        "title": "5. International transfers",
+        "body": "Some providers may process data outside the European Economic Area. In that case, the safeguards required by the GDPR apply, such as standard contractual clauses or other appropriate measures."
+      },
+      {
+        "title": "6. Retention",
+        "body": "We keep your data while the account is active. If you delete the account, we delete the profile, recipes, shopping list, and related plans, unless we must keep some data because of a legal duty or to handle a claim."
+      },
+      {
+        "title": "7. Your rights",
+        "body": "You may request access, rectification, erasure, objection, restriction, and portability, and withdraw consent when processing is based on it. You may also lodge a complaint with the Spanish Data Protection Agency (www.aepd.es).\n\nTo exercise your rights, write to help@fatfit.es from the email on your account. You can edit much of your profile and delete the account in the app itself."
+      },
+      {
+        "title": "8. Children",
+        "body": "FATFIT is not directed at children under 14. If we find an account belonging to someone under that age, we will delete it."
+      },
+      {
+        "title": "9. Security",
+        "body": "We apply reasonable technical and organisational measures: authenticated access, database security rules, and encrypted communication. No system is perfect; if you spot a problem, tell us at help@fatfit.es."
+      },
+      {
+        "title": "10. Changes",
+        "body": "If we change this policy in a relevant way, we will update the date on this page. Continued use of the service after the change means you have been able to read it."
+      }
+    ],
+    "cookiesMetaTitle": "Cookie policy — FATFIT",
+    "cookiesMetaDescription": "Cookies and local storage used by FATFIT.",
+    "cookiesTitle": "Cookie policy",
+    "cookiesIntro": "This policy explains which cookies and local storage FATFIT uses at https://fatfit.es and how you can manage them.",
+    "cookiesSections": [
+      {
+        "title": "1. What they are",
+        "body": "Cookies are small files that the browser stores when you visit a site. Local and session storage do a similar job: they remember data on your device."
+      },
+      {
+        "title": "2. Necessary cookies",
+        "body": "FATFIT uses cookies that are necessary for the site to work:\n\nAuthentication session cookies, to keep you signed in securely.\n\nA language cookie or storage, to show the site in Spanish or English.\n\nThe fatfit-tz cookie, to know your time zone and show the correct day on the plan.\n\nThese cookies are not used for advertising."
+      },
+      {
+        "title": "3. Storage on your device",
+        "body": "During registration we may keep a temporary draft in the browser session storage, so progress is not lost if you reload the page. It is cleared when you finish registration or close the tab, depending on the browser.\n\nWe also store in local storage whether you have already seen the cookie notice."
+      },
+      {
+        "title": "4. Third parties",
+        "body": "If you play a YouTube video inside the app, YouTube may use its own cookies under its policy. FATFIT does not use social-network cookies to track you off the site.\n\nLinks to X and Instagram take you to those platforms, which apply their own policies."
+      },
+      {
+        "title": "5. How to manage them",
+        "body": "You can block or delete cookies in your browser settings. If you block necessary cookies, you may be unable to sign in or some features may stop working.\n\nThe cookie notice only informs you of this use. It does not turn on advertising cookies."
+      },
+      {
+        "title": "6. More information",
+        "body": "For questions about cookies or privacy, write to help@fatfit.es. You can also read the privacy policy."
+      }
+    ],
+    "noticeMetaTitle": "Legal notice — FATFIT",
+    "noticeMetaDescription": "Legal notice and site information for FATFIT.",
+    "noticeTitle": "Legal notice",
+    "noticeIntro": "This legal notice provides information about the website https://fatfit.es, in accordance with Spanish Law 34/2002 on information society services and electronic commerce.",
+    "noticeSections": [
+      {
+        "title": "1. Identification",
+        "body": "Site owner: FATFIT.\n\nWebsite: https://fatfit.es.\n\nContact email: help@fatfit.es.\n\nSocial media: X and Instagram, username FatFitApp."
+      },
+      {
+        "title": "2. Purpose",
+        "body": "FATFIT offers a web app for recipes, a shopping list, meal planning, community, and training. Public pages can be visited freely. Personal features require registration."
+      },
+      {
+        "title": "3. Terms of use",
+        "body": "Accessing and using the site makes you a user and means you accept this notice, the terms and conditions, the privacy policy, and the cookie policy.\n\nYou agree to use the site lawfully and not to damage, disable, or overload the service."
+      },
+      {
+        "title": "4. Intellectual and industrial property",
+        "body": "FATFIT's own content, design, and code are protected. Reproduction, distribution, or transformation without permission is prohibited, except as allowed by law.\n\nThird-party content reached through links or import belongs to its respective owners."
+      },
+      {
+        "title": "5. Liability",
+        "body": "FATFIT tries to keep information useful and up to date, but does not guarantee that it is error-free or that the service will be uninterrupted.\n\nWe are not responsible for the content of linked third-party sites, or for decisions you make based on recipes, macros, prices, or suggestions generated with artificial intelligence."
+      },
+      {
+        "title": "6. Links",
+        "body": "The site may include links to YouTube, TikTok, supermarkets, or other pages. Those sites have their own terms and policies. FATFIT does not control their content."
+      },
+      {
+        "title": "7. Law",
+        "body": "This notice is governed by Spanish law. For any question, write to help@fatfit.es."
+      }
+    ]
   },
   "gym": {
     "title": "Gym",

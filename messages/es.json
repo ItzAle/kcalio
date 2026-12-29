@@ -106,7 +106,10 @@
     "deleteHint": "Se borran tu perfil, recetas, compra y planes. Esta acción no se puede deshacer.",
     "deleteConfirm": "Escribe DELETE para confirmar.",
     "deleteConfig": "Falta SUPABASE_SERVICE_ROLE_KEY en el servidor para borrar la cuenta.",
-    "deletePending": "Eliminando…"
+    "deletePending": "Eliminando…",
+    "acceptTerms": "Acepto los <terms>términos y condiciones</terms> y la <privacy>política de privacidad</privacy>.",
+    "mustAcceptTerms": "Para crear la cuenta tienes que aceptar los términos y la política de privacidad.",
+    "legalLinks": "Al usar FATFIT aceptas los <terms>términos</terms>, la <privacy>privacidad</privacy> y las <cookies>cookies</cookies>."
   },
   "dashboard": {
     "title": "Inicio",
@@ -735,6 +738,220 @@
     "ctaButton": "Crear cuenta",
     "ctaNote": "Las recetas y los ingredientes se muestran en el idioma que elijas: español o inglés.",
     "footer": "Recetas, compra y plan. En tu idioma."
+  },
+  "footer": {
+    "tagline": "Recetas, compra y plan. En tu idioma.",
+    "legal": "Legal",
+    "terms": "Términos y condiciones",
+    "privacy": "Privacidad",
+    "cookies": "Cookies",
+    "notice": "Aviso legal",
+    "help": "Ayuda",
+    "contact": "Contacto",
+    "x": "X · @{handle}",
+    "instagram": "Instagram · @{handle}",
+    "rights": "© FATFIT. Todos los derechos reservados."
+  },
+  "cookieNotice": {
+    "text": "Usamos cookies necesarias para la sesión, el idioma y la zona horaria.",
+    "policy": "Ver política de cookies",
+    "accept": "Entendido"
+  },
+  "help": {
+    "metaTitle": "Ayuda — FATFIT",
+    "metaDescription": "Contacta con FATFIT por correo o en redes sociales.",
+    "eyebrow": "Soporte",
+    "title": "Ayuda",
+    "intro": "Si tienes una duda sobre tu cuenta, una receta o el uso de la web, escríbenos. También estamos en X e Instagram como FatFitApp.",
+    "emailTitle": "Correo de ayuda",
+    "emailBody": "Escríbenos a {email}. Incluye el correo de tu cuenta y una descripción breve del problema.",
+    "xTitle": "X",
+    "xBody": "Síguenos o escríbenos en X como @{handle}.",
+    "instagramTitle": "Instagram",
+    "instagramBody": "Síguenos en Instagram como @{handle}.",
+    "faqTitle": "Preguntas frecuentes",
+    "faq1Title": "¿Cómo recupero el acceso?",
+    "faq1Body": "Entra con tu correo y contraseña. Si no recuerdas la contraseña o no te llega el correo de verificación, escríbenos a help@fatfit.es.",
+    "faq2Title": "¿Puedo borrar mi cuenta?",
+    "faq2Body": "Sí. En tu perfil puedes eliminar la cuenta. Se borran el perfil, las recetas, la compra y los planes.",
+    "faq3Title": "¿Las kcal son un consejo médico?",
+    "faq3Body": "No. FATFIT calcula raciones y macros para organizarte. No sustituye el criterio de un profesional sanitario.",
+    "faq4Title": "¿Dónde están los textos legales?",
+    "faq4Body": "Los términos, la privacidad, las cookies y el aviso legal están enlazados al pie de cada página."
+  },
+  "legal": {
+    "eyebrow": "Información legal",
+    "updated": "Última actualización: {date}",
+    "updatedDate": "29 de diciembre de 2026",
+    "related": "Documentos relacionados",
+    "termsMetaTitle": "Términos y condiciones — FATFIT",
+    "termsMetaDescription": "Condiciones de uso de FATFIT, la web de recetas, compra y plan.",
+    "termsTitle": "Términos y condiciones",
+    "termsIntro": "Estos términos regulan el uso de FATFIT en https://fatfit.es. Al crear una cuenta o usar el servicio, aceptas estas condiciones.",
+    "termsSections": [
+      {
+        "title": "1. El servicio",
+        "body": "FATFIT es una aplicación web para organizar recetas, la lista de la compra, un plan de comidas y el entrenamiento. Puedes importar recetas desde un vídeo, un enlace o un texto, revisarlas y guardarlas.\n\nEl servicio se ofrece en español y en inglés. El idioma de la interfaz no depende del idioma original del vídeo o del enlace."
+      },
+      {
+        "title": "2. Cuenta",
+        "body": "Para usar las funciones personales necesitas una cuenta. Debes facilitar un correo válido, una contraseña y un nombre de usuario. Eres responsable de mantener el acceso en secreto y de la actividad que ocurra en tu cuenta.\n\nDebes tener al menos 14 años. Si eres menor de esa edad, no puedes registrarte."
+      },
+      {
+        "title": "3. Uso permitido",
+        "body": "Puedes usar FATFIT para fines personales de cocina, compra y planificación. No puedes usarlo para actividades ilícitas, para suplantar a otra persona, para atacar el servicio ni para extraer datos de forma automatizada sin autorización.\n\nTampoco puedes publicar contenido ofensivo, ilegal o que vulnere derechos de terceros."
+      },
+      {
+        "title": "4. Tu contenido",
+        "body": "Conservas los derechos sobre las recetas, notas y datos que introduces. Nos concedes una licencia limitada para alojarlos, mostrarlos y procesarlos con el fin de prestarte el servicio.\n\nSi publicas una receta en la comunidad, otros usuarios podrán verla, votarla y asociarla a tu perfil público: nombre de usuario, nombre visible, biografía y ciudad, si los has indicado."
+      },
+      {
+        "title": "5. Inteligencia artificial",
+        "body": "Algunas funciones usan modelos de inteligencia artificial para extraer recetas, proponer platos o ayudar con el programa de entrenamiento. El resultado es una propuesta. Debes revisarlo antes de guardarlo o usarlo.\n\nLa IA puede equivocarse en ingredientes, cantidades, pasos o macros. FATFIT no garantiza que el texto extraído coincida por completo con la fuente original."
+      },
+      {
+        "title": "6. Nutrición, salud y ejercicio",
+        "body": "Las calorías, los macros, las raciones y las rutinas son herramientas de organización. No son un diagnóstico, un tratamiento ni un consejo médico, dietético o deportivo profesional.\n\nSi tienes una alergia, una enfermedad o cualquier condición de salud, consulta a un profesional cualificado. Tú decides qué comes y cómo entrenas."
+      },
+      {
+        "title": "7. Precios y supermercados",
+        "body": "Cuando FATFIT muestra precios o productos de supermercados, esa información es orientativa y puede estar desactualizada o incompleta. Comprueba siempre el precio, el stock y los alérgenos en el comercio o en su web antes de comprar."
+      },
+      {
+        "title": "8. Propiedad intelectual",
+        "body": "La marca FATFIT, el diseño, el código y los contenidos propios de la web pertenecen a sus titulares. No puedes copiarlos ni reutilizarlos fuera de lo permitido por la ley.\n\nLas recetas, vídeos y páginas de terceros siguen perteneciendo a sus autores. Importar un enlace no te transfiere esos derechos."
+      },
+      {
+        "title": "9. Disponibilidad",
+        "body": "Trabajamos para que FATFIT esté disponible, pero el servicio puede interrumpirse por mantenimiento, fallos técnicos o causas ajenas. Podemos modificar o retirar funciones cuando sea necesario."
+      },
+      {
+        "title": "10. Baja y suspensión",
+        "body": "Puedes dejar de usar FATFIT y eliminar tu cuenta desde el perfil. También podemos suspender o cerrar una cuenta si se incumplen estos términos o si hay un uso abusivo del servicio."
+      },
+      {
+        "title": "11. Responsabilidad",
+        "body": "FATFIT se ofrece tal cual. En la medida permitida por la ley, no respondemos de decisiones que tomes a partir de recetas, macros, precios o propuestas de IA, ni de daños indirectos derivados del uso del servicio.\n\nNada en estos términos limita derechos que la normativa de consumo te reconozca de forma imperativa."
+      },
+      {
+        "title": "12. Ley aplicable",
+        "body": "Estos términos se rigen por la ley española. Si eres consumidor, puedes acudir a los juzgados de tu domicilio. También puedes usar la plataforma europea de resolución de litigios en línea."
+      },
+      {
+        "title": "13. Contacto",
+        "body": "Para dudas sobre estos términos, escribe a help@fatfit.es. También puedes encontrarnos en X e Instagram como FatFitApp."
+      }
+    ],
+    "privacyMetaTitle": "Política de privacidad — FATFIT",
+    "privacyMetaDescription": "Cómo trata FATFIT tus datos personales.",
+    "privacyTitle": "Política de privacidad",
+    "privacyIntro": "Esta política explica qué datos personales trata FATFIT, para qué los usa y qué derechos tienes. El responsable es FATFIT, con contacto en help@fatfit.es.",
+    "privacySections": [
+      {
+        "title": "1. Datos que tratamos",
+        "body": "Datos de cuenta: correo electrónico, contraseña cifrada, nombre de usuario y nombre visible.\n\nDatos de perfil: biografía, ciudad e intereses de cocina, si los indicas. El perfil público no incluye foto.\n\nDatos de uso: recetas, ingredientes, despensa, lista de la compra, planes de comida, rutinas y registros de entrenamiento.\n\nDatos de nutrición: objetivo, dieta, alergias y preferencias. Estos datos se usan para personalizar el plan y no se muestran en la comunidad.\n\nDatos técnicos: cookies de sesión, idioma, zona horaria y registros necesarios para seguridad y funcionamiento."
+      },
+      {
+        "title": "2. Para qué los usamos",
+        "body": "Usamos tus datos para crear y mantener tu cuenta, prestarte las funciones de recetas, compra, plan y gimnasio, mostrar tu perfil si participas en la comunidad, enviarte correos de verificación o de servicio, y proteger la web frente a abusos.\n\nNo vendemos tus datos personales."
+      },
+      {
+        "title": "3. Base jurídica",
+        "body": "Tratamos los datos de cuenta y de uso porque son necesarios para prestarte el servicio que solicitas.\n\nLos datos de nutrición y alergias se tratan porque tú los facilitas para personalizar el plan. Puedes no indicar alergias o preferencias.\n\nLos registros técnicos se basan en nuestro interés legítimo de mantener la seguridad y el funcionamiento de la web."
+      },
+      {
+        "title": "4. Destinatarios",
+        "body": "Usamos proveedores que tratan datos por cuenta de FATFIT: alojamiento y base de datos (Supabase) y servicios de inteligencia artificial (Google Gemini) para analizar recetas o generar propuestas.\n\nSi importas un vídeo o un enlace, el servicio puede consultar esa fuente pública para extraer la receta.\n\nSi publicas en la comunidad, otros usuarios verán la información pública de tu perfil y las recetas que decidas compartir."
+      },
+      {
+        "title": "5. Transferencias internacionales",
+        "body": "Algunos proveedores pueden tratar datos fuera del Espacio Económico Europeo. En ese caso se aplican las garantías previstas en el RGPD, como cláusulas contractuales tipo u otras medidas adecuadas."
+      },
+      {
+        "title": "6. Conservación",
+        "body": "Conservamos tus datos mientras la cuenta esté activa. Si eliminas la cuenta, borramos el perfil, las recetas, la compra y los planes asociados, salvo que debamos conservar algún dato por obligación legal o para atender una reclamación."
+      },
+      {
+        "title": "7. Tus derechos",
+        "body": "Puedes solicitar acceso, rectificación, supresión, oposición, limitación y portabilidad, y retirar el consentimiento cuando el tratamiento se base en él. También puedes presentar una reclamación ante la Agencia Española de Protección de Datos (www.aepd.es).\n\nPara ejercer tus derechos, escribe a help@fatfit.es desde el correo de tu cuenta. Puedes rectificar gran parte del perfil y eliminar la cuenta desde la propia aplicación."
+      },
+      {
+        "title": "8. Menores",
+        "body": "FATFIT no está dirigido a menores de 14 años. Si detectamos una cuenta de un menor de esa edad, la eliminaremos."
+      },
+      {
+        "title": "9. Seguridad",
+        "body": "Aplicamos medidas técnicas y organizativas razonables: acceso autenticado, reglas de seguridad en la base de datos y comunicación cifrada. Ningún sistema es infalible; si detectas un problema, avísanos en help@fatfit.es."
+      },
+      {
+        "title": "10. Cambios",
+        "body": "Si cambiamos esta política de forma relevante, actualizaremos la fecha de esta página. El uso continuado del servicio después del cambio implica que has podido consultarla."
+      }
+    ],
+    "cookiesMetaTitle": "Política de cookies — FATFIT",
+    "cookiesMetaDescription": "Cookies y almacenamiento local que usa FATFIT.",
+    "cookiesTitle": "Política de cookies",
+    "cookiesIntro": "Esta política explica qué cookies y almacenamiento local usa FATFIT en https://fatfit.es y cómo puedes gestionarlos.",
+    "cookiesSections": [
+      {
+        "title": "1. Qué son",
+        "body": "Las cookies son pequeños archivos que el navegador guarda cuando visitas una web. El almacenamiento local y de sesión cumple una función parecida: recordar datos en tu dispositivo."
+      },
+      {
+        "title": "2. Cookies necesarias",
+        "body": "FATFIT usa cookies necesarias para que la web funcione:\n\nCookies de sesión de autenticación, para mantener tu cuenta iniciada de forma segura.\n\nCookie o almacenamiento del idioma, para mostrar la web en español o en inglés.\n\nCookie fatfit-tz, para conocer tu zona horaria y mostrar el día correcto en el plan.\n\nEstas cookies no se usan para publicidad."
+      },
+      {
+        "title": "3. Almacenamiento en el dispositivo",
+        "body": "Durante el registro podemos guardar un borrador temporal en el almacenamiento de sesión del navegador, para no perder el progreso si recargas la página. Se borra al completar el registro o al cerrar la pestaña, según el navegador.\n\nTambién guardamos en el almacenamiento local si ya has visto el aviso de cookies."
+      },
+      {
+        "title": "4. Terceros",
+        "body": "Si reproduces un vídeo de YouTube dentro de la app, YouTube puede usar cookies propias según su política. FATFIT no usa cookies de redes sociales para rastrearte fuera de la web.\n\nLos enlaces a X e Instagram te llevan a esas plataformas, que aplican sus propias políticas."
+      },
+      {
+        "title": "5. Cómo gestionarlas",
+        "body": "Puedes bloquear o borrar cookies desde la configuración de tu navegador. Si bloqueas las cookies necesarias, es posible que no puedas iniciar sesión o que algunas funciones dejen de funcionar.\n\nEl aviso de cookies solo informa de este uso. No activa cookies publicitarias."
+      },
+      {
+        "title": "6. Más información",
+        "body": "Para dudas sobre cookies o privacidad, escribe a help@fatfit.es. Consulta también la política de privacidad."
+      }
+    ],
+    "noticeMetaTitle": "Aviso legal — FATFIT",
+    "noticeMetaDescription": "Aviso legal e información del sitio FATFIT.",
+    "noticeTitle": "Aviso legal",
+    "noticeIntro": "Este aviso legal informa sobre el sitio web https://fatfit.es, de acuerdo con la Ley 34/2002 de servicios de la sociedad de la información y de comercio electrónico.",
+    "noticeSections": [
+      {
+        "title": "1. Datos identificativos",
+        "body": "Titular del sitio: FATFIT.\n\nSitio web: https://fatfit.es.\n\nCorreo de contacto: help@fatfit.es.\n\nRedes sociales: X e Instagram, usuario FatFitApp."
+      },
+      {
+        "title": "2. Objeto",
+        "body": "FATFIT ofrece una aplicación web de recetas, lista de la compra, planificación de comidas, comunidad y entrenamiento. El acceso a las páginas públicas es libre. Las funciones personales requieren registro."
+      },
+      {
+        "title": "3. Condiciones de uso",
+        "body": "El acceso y uso de la web atribuye la condición de usuario e implica la aceptación de este aviso, de los términos y condiciones, de la política de privacidad y de la política de cookies.\n\nEl usuario se compromete a usar el sitio de forma lícita y a no dañar, inutilizar o sobrecargar el servicio."
+      },
+      {
+        "title": "4. Propiedad intelectual e industrial",
+        "body": "Los contenidos propios de FATFIT, su diseño y su código están protegidos. Queda prohibida su reproducción, distribución o transformación sin autorización, salvo lo permitido por la ley.\n\nLos contenidos de terceros accesibles mediante enlaces o importación pertenecen a sus respectivos titulares."
+      },
+      {
+        "title": "5. Responsabilidad",
+        "body": "FATFIT procura que la información sea útil y esté actualizada, pero no garantiza la ausencia de errores ni la disponibilidad ininterrumpida.\n\nNo nos hacemos responsables del contenido de sitios de terceros enlazados, ni de las decisiones que el usuario tome a partir de recetas, macros, precios o propuestas generadas con inteligencia artificial."
+      },
+      {
+        "title": "6. Enlaces",
+        "body": "La web puede incluir enlaces a YouTube, TikTok, supermercados u otras páginas. Esos sitios tienen sus propias condiciones y políticas. FATFIT no controla su contenido."
+      },
+      {
+        "title": "7. Legislación",
+        "body": "Este aviso se rige por la legislación española. Para cualquier consulta, escribe a help@fatfit.es."
+      }
+    ]
   },
   "gym": {
     "title": "Gimnasio",
