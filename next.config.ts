@@ -64,6 +64,7 @@ const nextConfig: NextConfig = {
     proxyClientMaxBodySize: "50mb",
     serverActions: {
       bodySizeLimit: "50mb",
+      allowedOrigins: ["fatfit.es", "www.fatfit.es", "localhost:3000"],
     },
   },
   cacheComponents: true,
