@@ -1,6 +1,7 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { loginConfirmErrorPath, safeNextPath } from "@/lib/auth-callback";
+import { isEmailVerifyOtp, markEmailVerified } from "@/lib/email-verify";
 import { originFromRequest } from "@/lib/request-origin";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
@@ -31,8 +32,9 @@ export async function GET(request: NextRequest) {
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+  const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
   if (error) return NextResponse.redirect(failUrl);
+  if (isEmailVerifyOtp(type) && data.user) await markEmailVerified(data.user.id);
 
   return NextResponse.redirect(new URL(nextPath, origin));
 }

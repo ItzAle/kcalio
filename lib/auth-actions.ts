@@ -17,6 +17,11 @@ import {
   usernameAvailable,
 } from "@/lib/social";
 import { consumeAuthQuota } from "@/lib/auth-rate-limit";
+import {
+  confirmLegacyUnconfirmedUser,
+  readEmailVerified,
+  sendVerifyEmail,
+} from "@/lib/email-verify";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -37,6 +42,7 @@ type AuthMessageKey =
   | "weakPassword"
   | "rateLimit"
   | "invalidEmail"
+  | "emailSendFailed"
   | "passwordSpaces"
   | "usernameTaken"
   | "missingProfile"
@@ -89,6 +95,9 @@ function messageKey(error: { code?: string; message: string; status?: number }):
   if (code === "email_address_invalid" || (message.includes("email address") && message.includes("invalid"))) {
     return "invalidEmail";
   }
+  if (message.includes("error sending confirmation email") || message.includes("error sending magic link")) {
+    return "emailSendFailed";
+  }
   if (code === "over_request_rate_limit" || error.status === 429) return "rateLimit";
   if (message.includes("username_taken")) return "usernameTaken";
   if (missingSocial(message)) return "missingProfile";
@@ -107,7 +116,14 @@ export async function signInAction(_prev: AuthFormState, formData: FormData): Pr
   const allowed = await consumeAuthQuota(supabase, email);
   if (!allowed) return { error: text(locale, "rateLimit"), info: "" };
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) return { error: text(locale, messageKey(error)), info: "" };
+  if (error) {
+    const unconfirmed = (error.code ?? "") === "email_not_confirmed" || error.message.toLowerCase().includes("email not confirmed");
+    if (!unconfirmed) return { error: text(locale, messageKey(error)), info: "" };
+    const recovered = await confirmLegacyUnconfirmedUser(email);
+    if (!recovered) return { error: text(locale, "emailNotConfirmed"), info: "" };
+    const retry = await supabase.auth.signInWithPassword({ email, password });
+    if (retry.error) return { error: text(locale, messageKey(retry.error)), info: "" };
+  }
   revalidatePath("/", "layout");
   redirect(`/${locale}`);
 }
@@ -158,8 +174,25 @@ export async function signUpAction(_prev: AuthFormState, formData: FormData): Pr
   });
   if (error) return { error: text(locale, messageKey(error)), info: "" };
   if (!data.session) return { error: "", info: text(locale, "checkEmail") };
+  await sendVerifyEmail(supabase, email, `${origin}/auth/callback?next=/${locale}`);
   revalidatePath("/", "layout");
   redirect(`/${locale}`);
+}
+
+export async function resendVerifyEmailAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const locale = localeFrom(formData);
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  const email = data.user?.email?.trim() ?? "";
+  if (!data.user || !email) return { error: text(locale, "genericError"), info: "" };
+  const verified = await readEmailVerified(data.user.id);
+  if (verified) return { error: "", info: "" };
+  const allowed = await consumeAuthQuota(supabase, email);
+  if (!allowed) return { error: text(locale, "rateLimit"), info: "" };
+  const origin = await requestOrigin();
+  const sent = await sendVerifyEmail(supabase, email, `${origin}/auth/callback?next=/${locale}`);
+  if (!sent) return { error: text(locale, "genericError"), info: "" };
+  return { error: "", info: text(locale, "verifySent") };
 }
 
 export async function signOutAction(formData: FormData) {
