@@ -25,6 +25,7 @@ import {
 } from "@/components/ui";
 import { Link } from "@/i18n/navigation";
 import { DATA_EVENT, notifyDataChanged } from "@/lib/events";
+import { jobErrorCode, postJob } from "@/lib/poll-job";
 import { formatNumber } from "@/lib/format";
 import { addMissingToShopping, type StockItem } from "@/lib/pantry";
 import { parsePlanes } from "@/lib/parse";
@@ -226,21 +227,31 @@ export function PlanView({ fecha }: { fecha: string }) {
     setLoading(true);
     setError("");
     setStatus("");
-    const response = await fetch("/api/generate-menu", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ distribucion: distribution, locale }),
-    });
-    const body = (await response.json()) as MenuResponse & { error?: string };
-    setLoading(false);
-    if (!response.ok || body.error) {
-      setError(generateError(body.error));
-      return;
+    try {
+      const body = (await postJob(
+        "/api/generate-menu",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ distribucion: distribution, locale }),
+          signal: AbortSignal.timeout(180_000),
+        },
+        180_000,
+      )) as MenuResponse & { error?: string };
+      if (body.error) {
+        setError(generateError(body.error));
+        return;
+      }
+      setMenu(body);
+      setSelected({});
+      setSavedMeals({});
+      notifyDataChanged();
+    } catch (error) {
+      const code = jobErrorCode(error);
+      setError(code === "network" ? t("network") : generateError(code));
+    } finally {
+      setLoading(false);
     }
-    setMenu(body);
-    setSelected({});
-    setSavedMeals({});
-    notifyDataChanged();
   }
 
   function selectedComidas(): ComidasSeleccionadas | null {
@@ -294,7 +305,13 @@ export function PlanView({ fecha }: { fecha: string }) {
     };
     const result =
       editor?.kind === "edit"
-        ? await supabase.from("planes_diarios").update(payload).eq("id", editor.plan.id).select("*").single()
+        ? await supabase
+            .from("planes_diarios")
+            .update(payload)
+            .eq("id", editor.plan.id)
+            .eq("user_id", data.user.id)
+            .select("*")
+            .single()
         : await supabase.from("planes_diarios").insert(payload).select("*").single();
     setSaving(false);
     if (result.error) {
@@ -314,7 +331,16 @@ export function PlanView({ fecha }: { fecha: string }) {
   async function removePlan(plan: PlanDiario) {
     if (!window.confirm(common("confirmDelete"))) return;
     const supabase = createClient();
-    const { error: deleteError } = await supabase.from("planes_diarios").delete().eq("id", plan.id);
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) {
+      setError(common("error"));
+      return;
+    }
+    const { error: deleteError } = await supabase
+      .from("planes_diarios")
+      .delete()
+      .eq("id", plan.id)
+      .eq("user_id", data.user.id);
     if (deleteError) {
       setError(common("error"));
       return;
@@ -327,16 +353,22 @@ export function PlanView({ fecha }: { fecha: string }) {
   }
 
   async function addPlanToShopping() {
+    if (saving) return;
     const comidas = selectedComidas() ?? savedMeals;
     const items = stockFromMeals(comidas);
     if (items.length === 0) {
       setError(t("needSelection"));
       return;
     }
+    setSaving(true);
     const supabase = createClient();
     const { data } = await supabase.auth.getUser();
-    if (!data.user) return;
+    if (!data.user) {
+      setSaving(false);
+      return;
+    }
     const result = await addMissingToShopping(supabase, data.user.id, items);
+    setSaving(false);
     if (result.error) {
       setError(common("error"));
       return;
@@ -438,7 +470,7 @@ export function PlanView({ fecha }: { fecha: string }) {
 
   return (
     <div>
-      <PageHeader title={t("title")} />
+      <PageHeader title={t("title")} subtitle={t("subtitle")} />
       <button
         type="button"
         className={`${buttonSecondary} mb-4 w-full sm:w-auto`}
@@ -572,6 +604,7 @@ export function PlanView({ fecha }: { fecha: string }) {
           <button
             type="button"
             className={`${buttonSecondary} w-full sm:w-auto`}
+            disabled={saving}
             onClick={() => void addPlanToShopping()}
           >
             {t("addToShopping")}

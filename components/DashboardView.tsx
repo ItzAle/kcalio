@@ -65,6 +65,7 @@ export function DashboardView({
       <h1 className="break-words font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl sm:leading-none">
         {t("title")}
       </h1>
+      <p className="mt-2 max-w-xl text-base text-muted">{t("subtitle")}</p>
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
         <button
           type="button"

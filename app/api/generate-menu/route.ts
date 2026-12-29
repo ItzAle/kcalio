@@ -1,22 +1,15 @@
+import { isGuardFail, requireApiUser } from "@/lib/api-guard";
+import { enqueueJob } from "@/lib/jobs";
 import { generateMenuForUser } from "@/lib/menu-generate";
 import { asRecord, asString, parseDistribucion } from "@/lib/parse";
-import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_DISTRIBUTION, isLocale, type Locale } from "@/lib/types";
 
 export const maxDuration = 180;
 
 export async function POST(request: Request) {
-  let supabase: Awaited<ReturnType<typeof createClient>>;
-  try {
-    supabase = await createClient();
-  } catch {
-    return Response.json({ error: "config" }, { status: 500 });
-  }
-
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) {
-    return Response.json({ error: "unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiUser("generate-menu");
+  if (isGuardFail(guard)) return guard.response;
+  const { supabase, userId } = guard;
 
   let body: unknown = {};
   try {
@@ -34,9 +27,11 @@ export async function POST(request: Request) {
     return Response.json({ error: "invalid_distribution" }, { status: 400 });
   }
 
-  const result = await generateMenuForUser(supabase, data.user.id, locale, distribution);
-  if (result.error) {
-    return Response.json({ error: result.error }, { status: result.status ?? 500 });
-  }
-  return Response.json(result.menu);
+  return enqueueJob(supabase, userId, "generate-menu", async () => {
+    const result = await generateMenuForUser(supabase, userId, locale, distribution);
+    if (result.error) {
+      return Response.json({ error: result.error }, { status: result.status ?? 500 });
+    }
+    return Response.json(result.menu);
+  });
 }

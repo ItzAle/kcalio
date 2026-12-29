@@ -12,9 +12,9 @@ import { isProductSource, type NormalizedProduct } from "@/lib/supermarkets/type
 import { createClient } from "@/lib/supabase/server";
 
 export const CACHE_TTL_DAYS = 14;
-const CACHE_VERSION = "v4";
+export const CACHE_VERSION = "v4";
 
-function cacheConsulta(query: string) {
+export function cacheConsulta(query: string) {
   return `${query}|${CACHE_VERSION}`;
 }
 
@@ -125,15 +125,9 @@ async function readCache(supabase: SupabaseClient, query: string): Promise<Norma
 }
 
 async function writeCache(supabase: SupabaseClient, query: string, products: NormalizedProduct[]) {
-  const { error: deleteError } = await supabase.from("cache_productos_super").delete().eq("consulta", query);
-  if (deleteError) {
-    console.warn("supermarket-cache-delete", deleteError.message.slice(0, 200));
-  }
-  if (products.length === 0) return;
-  const now = new Date().toISOString();
-  const { error: insertError } = await supabase.from("cache_productos_super").insert(
-    products.map((product) => ({
-      consulta: query,
+  const { error } = await supabase.rpc("reemplazar_cache_productos_super", {
+    p_consulta: query,
+    p_productos: products.map((product) => ({
       supermercado: product.supermarket,
       nombre_producto: product.productName,
       precio: product.price,
@@ -142,11 +136,10 @@ async function writeCache(supabase: SupabaseClient, query: string, products: Nor
       imagen_url: product.imageUrl,
       producto_url: product.productUrl,
       fuente: product.source,
-      updated_at: now,
     })),
-  );
-  if (insertError) {
-    console.warn("supermarket-cache-insert", insertError.message.slice(0, 200));
+  });
+  if (error) {
+    console.warn("supermarket-cache-write", error.message.slice(0, 200));
   }
 }
 
@@ -232,7 +225,7 @@ export function searchSupermarketProducts(
   query: string,
   options?: { refresh?: boolean },
 ): Promise<SupermarketSearchResult> {
-  const normalized = normalizeSearchQuery(query);
+  const normalized = normalizeSearchQuery(query).slice(0, 80);
   if (!normalized) return Promise.resolve({ query: "", products: [], cached: false, searchedTerms: [] });
   const key = `${normalized}|${options?.refresh ? "refresh" : "cache"}`;
   const current = inflightSearches.get(key);

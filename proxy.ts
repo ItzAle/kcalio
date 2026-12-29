@@ -22,13 +22,40 @@ function redirectWithCookies(request: NextRequest, from: NextResponse, pathname:
   return redirectResponse;
 }
 
+function authCallbackRedirect(request: NextRequest, from: NextResponse) {
+  const code = request.nextUrl.searchParams.get("code");
+  const tokenHash = request.nextUrl.searchParams.get("token_hash");
+  if (!code && !tokenHash) return null;
+
+  const url = request.nextUrl.clone();
+  url.pathname = tokenHash ? "/auth/confirm" : "/auth/callback";
+  if (!url.searchParams.get("next")) {
+    const location = splitLocale(request.nextUrl.pathname);
+    const nextPath = location
+      ? `/${location.locale}${location.rest === "/" ? "" : location.rest}`
+      : `/${routing.defaultLocale}`;
+    url.searchParams.set("next", nextPath);
+  }
+  url.searchParams.delete("error");
+  url.searchParams.delete("error_code");
+  url.searchParams.delete("error_description");
+  const redirectResponse = NextResponse.redirect(url);
+  for (const cookie of from.headers.getSetCookie()) {
+    redirectResponse.headers.append("set-cookie", cookie);
+  }
+  return redirectResponse;
+}
+
 export async function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname.startsWith("/api")) {
+  if (request.nextUrl.pathname.startsWith("/api") || request.nextUrl.pathname.startsWith("/auth")) {
     const { response } = await updateSession(request, () => NextResponse.next({ request }));
     return response;
   }
 
   const { response, user } = await updateSession(request, () => handleI18n(request));
+  const callbackRedirect = authCallbackRedirect(request, response);
+  if (callbackRedirect) return callbackRedirect;
+
   const location = splitLocale(request.nextUrl.pathname);
   if (!location) return response;
 

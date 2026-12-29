@@ -15,6 +15,7 @@ import {
 } from "@/components/ui";
 import { formatEuro } from "@/lib/format";
 import { asRecord, asString } from "@/lib/parse";
+import { postJob } from "@/lib/poll-job";
 import { isProductSource, type NormalizedProduct } from "@/lib/supermarkets/types";
 import type { ListaCompraItem } from "@/lib/types";
 
@@ -153,16 +154,16 @@ export function PricePickerModal({ item, onClose, onSelect }: PricePickerModalPr
       setLoading(true);
       setError("");
       try {
-        const response = await fetch("/api/supermarket-search", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query: item.nombre }),
-        });
-        if (!response.ok) {
-          if (!cancelled) setError(t("priceSearchError"));
-          return;
-        }
-        const payload: unknown = await response.json();
+        const payload: unknown = await postJob(
+          "/api/supermarket-search",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ query: item.nombre }),
+            signal: AbortSignal.timeout(90_000),
+          },
+          90_000,
+        );
         if (!cancelled) {
           setProducts(parseProducts(payload));
           const record = asRecord(payload);

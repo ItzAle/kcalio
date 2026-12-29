@@ -14,9 +14,6 @@ import { Link } from "@/i18n/navigation";
 const buttonPrimary =
   "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-lime px-4 py-2.5 text-center text-base font-semibold leading-tight text-lime-ink shadow-card transition hover:brightness-105 active:scale-[0.98] sm:w-auto";
 
-const buttonSecondary =
-  "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-line bg-surface px-4 py-2.5 text-center text-base font-semibold leading-tight text-ink transition hover:border-lime active:scale-[0.98] sm:w-auto";
-
 export async function LandingView() {
   const t = await getTranslations("landing");
   const common = await getTranslations("common");
@@ -46,11 +43,11 @@ export async function LandingView() {
               {t("heroTitle")}
             </h1>
             <p className="mt-5 max-w-lg text-base text-muted sm:text-lg">{t("heroSubtitle")}</p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-8 flex flex-col items-start gap-3">
               <Link href="/registro" className={`${buttonPrimary} sm:min-w-44`}>
                 {t("heroPrimary")}
               </Link>
-              <Link href="/login" className={`${buttonSecondary} sm:min-w-44`}>
+              <Link href="/login" className="text-base font-semibold text-ink underline-offset-4 hover:underline">
                 {t("heroSecondary")}
               </Link>
             </div>
@@ -128,6 +125,29 @@ export async function LandingView() {
 
       <section className="mx-auto w-full min-w-0 max-w-6xl px-3 py-12 sm:px-4 sm:py-16">
         <LandingReveal>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-lime">{t("trustEyebrow")}</p>
+          <h2 className="mt-3 max-w-2xl break-words font-display text-3xl font-bold leading-tight sm:text-4xl sm:leading-none">
+            {t("trustTitle")}
+          </h2>
+          <ul className="mt-6 grid gap-3 md:grid-cols-3">
+            <li className="rounded-[1.5rem] border border-line bg-surface p-5 shadow-card">
+              <p className="font-semibold text-ink">{t("trust1Title")}</p>
+              <p className="mt-2 text-base text-muted">{t("trust1Body")}</p>
+            </li>
+            <li className="rounded-[1.5rem] border border-line bg-surface p-5 shadow-card">
+              <p className="font-semibold text-ink">{t("trust2Title")}</p>
+              <p className="mt-2 text-base text-muted">{t("trust2Body")}</p>
+            </li>
+            <li className="rounded-[1.5rem] border border-line bg-surface p-5 shadow-card">
+              <p className="font-semibold text-ink">{t("trust3Title")}</p>
+              <p className="mt-2 text-base text-muted">{t("trust3Body")}</p>
+            </li>
+          </ul>
+        </LandingReveal>
+      </section>
+
+      <section className="mx-auto w-full min-w-0 max-w-6xl px-3 py-12 sm:px-4 sm:py-16">
+        <LandingReveal>
           <div className="rounded-[2rem] border border-line bg-surface px-4 py-8 text-center shadow-card sm:px-10 sm:py-10">
             <h2 className="mx-auto max-w-2xl break-words font-display text-3xl font-bold leading-tight sm:text-5xl sm:leading-none">
               {t("ctaTitle")}
@@ -136,6 +156,7 @@ export async function LandingView() {
             <Link href="/registro" className={`${buttonPrimary} mt-8 sm:min-w-48`}>
               {t("ctaButton")}
             </Link>
+            <p className="mx-auto mt-4 max-w-xl text-sm text-muted">{t("ctaNote")}</p>
           </div>
         </LandingReveal>
       </section>

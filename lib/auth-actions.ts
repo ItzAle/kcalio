@@ -1,9 +1,11 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import en from "@/messages/en.json";
 import es from "@/messages/es.json";
 import { routing } from "@/i18n/routing";
+import { requestOrigin } from "@/lib/request-origin";
 import {
   isDisplayName,
   isUsername,
@@ -14,6 +16,8 @@ import {
   profileFromForm,
   usernameAvailable,
 } from "@/lib/social";
+import { consumeAuthQuota } from "@/lib/auth-rate-limit";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthFormState = {
@@ -33,6 +37,7 @@ type AuthMessageKey =
   | "weakPassword"
   | "rateLimit"
   | "invalidEmail"
+  | "passwordSpaces"
   | "usernameTaken"
   | "missingProfile"
   | "genericError";
@@ -52,6 +57,13 @@ function credentials(formData: FormData) {
     email: String(formData.get("email") ?? "").trim(),
     password: String(formData.get("password") ?? ""),
   };
+}
+
+function passwordIssue(password: string): "missing" | "spaces" | "weak" | null {
+  if (!password) return "missing";
+  if (password.trim().length === 0) return "spaces";
+  if (password.length < 6) return "weak";
+  return null;
 }
 
 function messageKey(error: { code?: string; message: string; status?: number }): AuthMessageKey {
@@ -87,11 +99,16 @@ export async function signInAction(_prev: AuthFormState, formData: FormData): Pr
   const locale = localeFrom(formData);
   const { email, password } = credentials(formData);
   if (!email || !password) return { error: text(locale, "missingFields"), info: "" };
-  if (password.length < 6) return { error: text(locale, "weakPassword"), info: "" };
+  const passwordProblem = passwordIssue(password);
+  if (passwordProblem === "spaces") return { error: text(locale, "passwordSpaces"), info: "" };
+  if (passwordProblem === "weak") return { error: text(locale, "weakPassword"), info: "" };
 
   const supabase = await createClient();
+  const allowed = await consumeAuthQuota(supabase, email);
+  if (!allowed) return { error: text(locale, "rateLimit"), info: "" };
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return { error: text(locale, messageKey(error)), info: "" };
+  revalidatePath("/", "layout");
   redirect(`/${locale}`);
 }
 
@@ -103,23 +120,29 @@ export async function signUpAction(_prev: AuthFormState, formData: FormData): Pr
   const profile = profileFromForm(formData);
   const nutrition = nutritionFromForm(formData);
   if (!email || !password) return { error: text(locale, "missingFields"), info: "" };
+  const passwordProblem = passwordIssue(password);
+  if (passwordProblem === "spaces") return { error: text(locale, "passwordSpaces"), info: "" };
+  if (passwordProblem === "weak") return { error: text(locale, "weakPassword"), info: "" };
   if (!username) return { error: text(locale, "missingUsername"), info: "" };
   if (!isUsername(username)) return { error: text(locale, "invalidUsername"), info: "" };
   if (!displayName) return { error: text(locale, "missingDisplayName"), info: "" };
   if (!isDisplayName(displayName)) return { error: text(locale, "invalidDisplayName"), info: "" };
   if (!profile) return { error: text(locale, "invalidDisplayName"), info: "" };
   if (!nutrition) return { error: text(locale, "missingNutrition"), info: "" };
-  if (password.length < 6) return { error: text(locale, "weakPassword"), info: "" };
 
   const supabase = await createClient();
+  const allowed = await consumeAuthQuota(supabase, email);
+  if (!allowed) return { error: text(locale, "rateLimit"), info: "" };
   const available = await usernameAvailable(supabase, username);
   if (available.error) return { error: text(locale, messageKey({ message: available.error })), info: "" };
   if (!available.available) return { error: text(locale, "usernameTaken"), info: "" };
 
+  const origin = await requestOrigin();
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
+      emailRedirectTo: `${origin}/auth/callback?next=/${locale}`,
       data: {
         username: profile.username,
         display_name: profile.display_name,
@@ -135,6 +158,7 @@ export async function signUpAction(_prev: AuthFormState, formData: FormData): Pr
   });
   if (error) return { error: text(locale, messageKey(error)), info: "" };
   if (!data.session) return { error: "", info: text(locale, "checkEmail") };
+  revalidatePath("/", "layout");
   redirect(`/${locale}`);
 }
 
@@ -142,5 +166,25 @@ export async function signOutAction(formData: FormData) {
   const locale = localeFrom(formData);
   const supabase = await createClient();
   await supabase.auth.signOut();
+  revalidatePath("/", "layout");
+  redirect(`/${locale}`);
+}
+
+export async function deleteAccountAction(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const locale = localeFrom(formData);
+  const confirm = String(formData.get("confirm") ?? "").trim();
+  if (confirm !== "DELETE") return { error: text(locale, "deleteConfirm"), info: "" };
+
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return { error: text(locale, "genericError"), info: "" };
+
+  const admin = createAdminClient();
+  if (!admin) return { error: text(locale, "deleteConfig"), info: "" };
+
+  const { error } = await admin.auth.admin.deleteUser(data.user.id);
+  if (error) return { error: text(locale, "genericError"), info: "" };
+  await supabase.auth.signOut();
+  revalidatePath("/", "layout");
   redirect(`/${locale}`);
 }

@@ -75,6 +75,7 @@
     "emailNotConfirmed": "Confirma el correo antes de entrar. Revisa tu bandeja de entrada.",
     "alreadyRegistered": "Ese correo ya tiene cuenta. Entra con la contraseña.",
     "weakPassword": "La contraseña tiene que tener al menos 6 caracteres.",
+    "passwordSpaces": "La contraseña no puede estar vacía ni ser solo espacios.",
     "missingFields": "Escribe el correo y la contraseña.",
     "username": "Nombre de usuario",
     "usernameHint": "De 3 a 20 caracteres: letras, números o _.",
@@ -86,6 +87,7 @@
     "invalidEmail": "Ese correo no es válido.",
     "pending": "Un momento…",
     "genericError": "No se ha podido completar el acceso.",
+    "confirmFailed": "No se ha podido confirmar el correo. Pide un enlace nuevo o vuelve a registrarte.",
     "backHome": "Volver al inicio",
     "next": "Siguiente",
     "back": "Atrás",
@@ -95,7 +97,12 @@
     "stepNutritionHint": "Estas respuestas son privadas y te ayudan a cocinar a tu manera.",
     "missingDisplayName": "Escribe el nombre que verán los demás.",
     "invalidDisplayName": "El nombre visible tiene que tener de 2 a 40 caracteres.",
-    "missingNutrition": "Elige un objetivo y un tipo de dieta."
+    "missingNutrition": "Elige un objetivo y un tipo de dieta.",
+    "deleteAccount": "Eliminar cuenta",
+    "deleteHint": "Se borran tu perfil, recetas, compra y planes. Esta acción no se puede deshacer.",
+    "deleteConfirm": "Escribe DELETE para confirmar.",
+    "deleteConfig": "Falta SUPABASE_SERVICE_ROLE_KEY en el servidor para borrar la cuenta.",
+    "deletePending": "Eliminando…"
   },
   "dashboard": {
     "title": "Inicio",
@@ -327,6 +334,7 @@
     "claimHint": "Hace falta para votar, seguir a otras personas y aparecer como autor.",
     "claimSave": "Guardar nombre",
     "yourProfile": "Tu perfil",
+    "loadMore": "Cargar más",
     "missingSocial": "Faltan las tablas de perfiles, votos o nutrición. Ejecuta en Supabase el final de supabase/schema.sql."
   },
   "profile": {
@@ -453,6 +461,7 @@
     "alreadyInShopping": "Esos ingredientes ya estaban en la compra.",
     "schema": "Falta actualizar la base de datos. Ejecuta el final de supabase/schema.sql.",
     "generateFailed": "No se han podido preparar los platos. Inténtalo de nuevo.",
+    "network": "No hay conexión. Comprueba la red e inténtalo de nuevo.",
     "busy": "Gemini está saturado ahora mismo. Espera unos segundos y vuelve a generar.",
     "config": "Falta GEMINI_API_KEY o GEMINI_MODEL en el servidor.",
     "model": "Ese modelo de Gemini ya no está disponible. En .env.local usa GEMINI_MODEL=gemini-3.5-flash-lite y reinicia el servidor.",
@@ -505,6 +514,8 @@
     "invalidType": "El archivo tiene que ser un .mp4.",
     "tooLarge": "El vídeo supera los 50 MB.",
     "failed": "No se ha podido analizar el vídeo.",
+    "network": "No hay conexión. Comprueba la red e inténtalo de nuevo.",
+    "retry": "Reintentar",
     "noneDetected": "No se ha detectado ni una compra ni una receta. Prueba con otro vídeo.",
     "kindCompra": "Compra",
     "kindReceta": "Receta",
@@ -651,6 +662,14 @@
     "heroSubtitle": "Pega un enlace de YouTube o TikTok, revisa ingredientes y macros, y lleva a la lista solo lo que te falta. El texto sale en tu idioma.",
     "heroPrimary": "Empieza gratis",
     "heroSecondary": "Ya tengo cuenta",
+    "trustEyebrow": "Por qué FATFIT",
+    "trustTitle": "Tú revisas. La app hace las cuentas.",
+    "trust1Title": "Tú confirmas cada receta",
+    "trust1Body": "El análisis propone ingredientes y macros. Nada se guarda hasta que lo revisas.",
+    "trust2Title": "Las kcal se calculan aquí",
+    "trust2Body": "Los gramos y las raciones se escalan con las cifras de cada alimento, no con una estimación suelta.",
+    "trust3Title": "Español o inglés",
+    "trust3Body": "La receta y la lista salen en el idioma que eliges, aunque el vídeo esté en otro.",
     "demoAria": "Ejemplo: un enlace se convierte en una receta con macros",
     "demoLink": "youtube.com/watch?v=pollo-limon",
     "demoPaste": "Enlace listo",
@@ -950,6 +969,7 @@
     "noExercises": "No hay ejercicios suficientes con ese sitio, equipo y zonas.",
     "schema": "Falta actualizar la base de datos. Ejecuta el final de supabase/schema.sql.",
     "generateFailed": "No se ha podido generar el programa. Inténtalo de nuevo.",
+    "network": "No hay conexión. Comprueba la red e inténtalo de nuevo.",
     "busy": "Gemini está saturado ahora mismo. Espera unos segundos y vuelve a generar.",
     "config": "Falta GEMINI_API_KEY o GEMINI_MODEL en el servidor."
   }

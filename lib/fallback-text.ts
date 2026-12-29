@@ -31,6 +31,9 @@ export async function youtubeFallbackText(watchUrl: string, locale: Locale) {
 }
 
 export async function mp4FallbackText(filePath: string | null, caption: string, source: string) {
+  if (caption.trim().length >= MIN_FALLBACK_TEXT) {
+    return caption.trim();
+  }
   const transcript = filePath ? await transcribeMp4(filePath) : "";
   return requireFallbackText(
     combineSourceText([

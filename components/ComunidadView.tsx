@@ -9,133 +9,32 @@ import {
   ListSkeleton,
   PageHeader,
   SectionLabel,
+  buttonSecondary,
   errorText,
   inputClass,
 } from "@/components/ui";
 import { Link } from "@/i18n/navigation";
+import {
+  COMMUNITY_PAGE_SIZE,
+  parseCommunityBank,
+  parseFeedRecipes,
+  type CommunityBankItem,
+  type CommunityFeedRecipe,
+} from "@/lib/community-feed";
 import { formatNumber } from "@/lib/format";
 import { DATA_EVENT } from "@/lib/events";
-import { asNumber, asRecord, asString } from "@/lib/parse";
+import { asRecord, asString } from "@/lib/parse";
 import {
   collapseCommunityRecipes,
-  indexVotes,
   missingSocial,
-  parseCommunityRecipes,
   parseProfiles,
-  parseVotes,
   toggleVote,
   type CommunityRecipe,
   type ProfileRow,
   type SocialFailure,
-  type VoteRow,
 } from "@/lib/social";
 import { createClient } from "@/lib/supabase/client";
-import { CATEGORIES, COOK_METHODS, MEAL_TYPES, type Category, type CookMethod, type MealType } from "@/lib/types";
-
-type GlobalIngredient = {
-  id: string;
-  receta_global_id: string | null;
-  nombre: string;
-  origen: "receta" | "compra";
-  categoria: Category | null;
-  gramos: number | null;
-  kcal_100g: number;
-  proteinas_100g: number;
-  hidratos_100g: number;
-  grasas_100g: number;
-};
-
-type BankIngredient = {
-  key: string;
-  nombre: string;
-  categoria: Category;
-  kcal: number;
-};
-
-function asCategory(value: unknown): Category | null {
-  return typeof value === "string" && CATEGORIES.includes(value as Category) ? (value as Category) : null;
-}
-
-function ingredientKey(nombre: string) {
-  return nombre.trim().toLowerCase().replace(/\s+/g, " ");
-}
-
-function median(values: number[]) {
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  const value = sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
-  return Math.round(value);
-}
-
-function bankIngredients(ingredients: GlobalIngredient[]): BankIngredient[] {
-  const groups = new Map<
-    string,
-    { nombre: string; names: Map<string, number>; categoria: Category | null; kcal: number[] }
-  >();
-  for (const ingredient of ingredients) {
-    const key = ingredientKey(ingredient.nombre);
-    if (!key) continue;
-    const label = ingredient.nombre.trim();
-    const current = groups.get(key);
-    if (!current) {
-      groups.set(key, {
-        nombre: label,
-        names: new Map([[label, 1]]),
-        categoria: ingredient.categoria,
-        kcal: [ingredient.kcal_100g],
-      });
-      continue;
-    }
-    current.names.set(label, (current.names.get(label) ?? 0) + 1);
-    current.kcal.push(ingredient.kcal_100g);
-    if (!current.categoria && ingredient.categoria) current.categoria = ingredient.categoria;
-  }
-  return [...groups.entries()].map(([key, group]) => {
-    let nombre = group.nombre;
-    let best = 0;
-    for (const [label, count] of group.names) {
-      const titled = label[0] === label[0]?.toLocaleUpperCase();
-      const currentTitled = nombre[0] === nombre[0]?.toLocaleUpperCase();
-      if (count > best || (count === best && titled && !currentTitled)) {
-        nombre = label;
-        best = count;
-      }
-    }
-    return {
-      key,
-      nombre,
-      categoria: group.categoria ?? "otros",
-      kcal: median(group.kcal),
-    };
-  });
-}
-
-function parseGlobalIngredients(value: unknown): GlobalIngredient[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((item) => {
-    const record = asRecord(item);
-    if (!record) return [];
-    const id = asString(record.id);
-    const nombre = asString(record.nombre);
-    if (!id || !nombre) return [];
-    const recetaId = asString(record.receta_global_id);
-    const gramos = record.gramos == null ? null : asNumber(record.gramos);
-    return [
-      {
-        id,
-        receta_global_id: recetaId || null,
-        nombre,
-        origen: record.origen === "compra" ? "compra" : "receta",
-        categoria: asCategory(record.categoria),
-        gramos,
-        kcal_100g: asNumber(record.kcal_100g),
-        proteinas_100g: asNumber(record.proteinas_100g),
-        hidratos_100g: asNumber(record.hidratos_100g),
-        grasas_100g: asNumber(record.grasas_100g),
-      },
-    ];
-  });
-}
+import { CATEGORIES, COOK_METHODS, MEAL_TYPES, type CookMethod, type MealType } from "@/lib/types";
 
 export function ComunidadView() {
   const t = useTranslations("community");
@@ -147,10 +46,10 @@ export function ComunidadView() {
   const categories = useTranslations("categories");
   const video = useTranslations("video");
   const locale = useLocale();
-  const [recipes, setRecipes] = useState<CommunityRecipe[]>([]);
-  const [ingredients, setIngredients] = useState<GlobalIngredient[]>([]);
+  const [recipes, setRecipes] = useState<CommunityFeedRecipe[]>([]);
+  const [ingredients, setIngredients] = useState<CommunityBankItem[]>([]);
   const [profiles, setProfiles] = useState<ProfileRow[]>([]);
-  const [votes, setVotes] = useState<VoteRow[]>([]);
+  const [votedIds, setVotedIds] = useState<string[]>([]);
   const [following, setFollowing] = useState<string[]>([]);
   const [userId, setUserId] = useState("");
   const [query, setQuery] = useState("");
@@ -162,105 +61,168 @@ export function ComunidadView() {
   const [open, setOpen] = useState<CommunityRecipe | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
   const [votePending, setVotePending] = useState("");
 
-  const load = useCallback(async () => {
+  const loadSocial = useCallback(async (currentUser: string, authorIds: string[] = []) => {
     const supabase = createClient();
-    const { data: userData } = await supabase.auth.getUser();
-    const currentUser = userData.user?.id ?? "";
-    const [recipeResult, ingredientResult, profileResult, voteResult, followResult] = await Promise.all([
-      supabase.from("recetas_globales").select("*").order("created_at", { ascending: false }),
-      supabase.from("ingredientes_globales").select("*").order("nombre"),
-      supabase.from("perfiles").select("user_id, username"),
-      supabase.from("votos_recetas").select("user_id, receta_global_id, created_at"),
+    const ids = [...new Set([currentUser, ...authorIds].filter(Boolean))];
+    const [profileResult, followResult] = await Promise.all([
+      ids.length > 0
+        ? supabase.from("perfiles").select("user_id, username").in("user_id", ids)
+        : Promise.resolve({ data: [], error: null }),
       currentUser
         ? supabase.from("seguimientos").select("followed_id").eq("follower_id", currentUser)
         : Promise.resolve({ data: [], error: null }),
     ]);
-    if (recipeResult.error || ingredientResult.error) {
-      const message = recipeResult.error?.message ?? ingredientResult.error?.message ?? "";
-      setError(
-        message.includes("metodos_coccion")
-          ? recipesT("missingCookSchema")
-          : message.includes("recetas_globales") || message.includes("ingredientes_globales")
-            ? video("missingTable")
-            : common("error"),
-      );
-      setLoading(false);
-      return;
-    }
-    setRecipes(parseCommunityRecipes(recipeResult.data));
-    setIngredients(parseGlobalIngredients(ingredientResult.data));
-    setUserId(currentUser);
-    const socialMessage = profileResult.error?.message ?? voteResult.error?.message ?? followResult.error?.message ?? "";
+    const socialMessage = profileResult.error?.message ?? followResult.error?.message ?? "";
     if (socialMessage) {
       setProfiles([]);
-      setVotes([]);
       setFollowing([]);
       setError(missingSocial(socialMessage) ? t("missingSocial") : common("error"));
-    } else {
-      setProfiles(parseProfiles(profileResult.data));
-      setVotes(parseVotes(voteResult.data));
-      const followed = Array.isArray(followResult.data)
-        ? followResult.data.flatMap((row) => {
+      return [] as string[];
+    }
+    setProfiles((current) => {
+      const next = new Map(current.map((profile) => [profile.user_id, profile]));
+      for (const profile of parseProfiles(profileResult.data)) next.set(profile.user_id, profile);
+      return [...next.values()];
+    });
+    const followed = Array.isArray(followResult.data)
+      ? followResult.data.flatMap((row) => {
+          const record = asRecord(row);
+          const id = record ? asString(record.followed_id) : "";
+          return id ? [id] : [];
+        })
+      : [];
+    setFollowing(followed);
+    return followed;
+  }, [common, t]);
+
+  const loadVotes = useCallback(async (currentUser: string, recipeIds: string[]) => {
+    if (!currentUser || recipeIds.length === 0) {
+      setVotedIds([]);
+      return;
+    }
+    const supabase = createClient();
+    const { data, error: voteError } = await supabase
+      .from("votos_recetas")
+      .select("receta_global_id")
+      .eq("user_id", currentUser)
+      .in("receta_global_id", recipeIds);
+    if (voteError) {
+      setVotedIds([]);
+      setError(missingSocial(voteError.message) ? t("missingSocial") : common("error"));
+      return;
+    }
+    setVotedIds(
+      Array.isArray(data)
+        ? data.flatMap((row) => {
             const record = asRecord(row);
-            const id = record ? asString(record.followed_id) : "";
+            const id = record ? asString(record.receta_global_id) : "";
             return id ? [id] : [];
           })
-        : [];
-      setFollowing(followed);
-      setError("");
+        : [],
+    );
+  }, [common, t]);
+
+  const loadRecipes = useCallback(
+    async (offset: number, append: boolean, followed: string[]) => {
+      const params = new URLSearchParams({
+        offset: String(offset),
+        sort,
+        meal: filter,
+        method: methodFilter,
+        q: query.trim(),
+      });
+      if (scope === "following") params.set("following", followed.join(","));
+      const response = await fetch(`/api/comunidad?${params.toString()}`);
+      const payload: unknown = await response.json().catch(() => null);
+      const record = asRecord(payload);
+      if (!response.ok) {
+        const message = asString(record?.error);
+        setError(
+          message.includes("metodos_coccion")
+            ? recipesT("missingCookSchema")
+            : message === "schema" || missingSocial(message)
+              ? video("missingTable")
+              : common("error"),
+        );
+        if (!append) setRecipes([]);
+        setHasMore(false);
+        return;
+      }
+      const page = parseFeedRecipes(record?.recipes);
+      setRecipes((current) => (append ? [...current, ...page] : page));
+      setHasMore(page.length >= COMMUNITY_PAGE_SIZE);
+      return page;
+    },
+    [common, filter, methodFilter, query, recipesT, scope, sort, video],
+  );
+
+  const loadBank = useCallback(async () => {
+    const params = new URLSearchParams({ panel: "ingredients", q: query.trim() });
+    const response = await fetch(`/api/comunidad?${params.toString()}`);
+    const payload: unknown = await response.json().catch(() => null);
+    const record = asRecord(payload);
+    if (!response.ok) {
+      setIngredients([]);
+      setError(asString(record?.error) === "schema" ? video("missingTable") : common("error"));
+      return;
+    }
+    setIngredients(parseCommunityBank(record?.ingredients));
+  }, [common, query, video]);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    setProfiles([]);
+    const supabase = createClient();
+    const { data: userData } = await supabase.auth.getUser();
+    const currentUser = userData.user?.id ?? "";
+    setUserId(currentUser);
+    const followed = await loadSocial(currentUser);
+    if (panel === "ingredients") {
+      await loadBank();
+    } else {
+      const page = (await loadRecipes(0, false, followed)) ?? [];
+      await Promise.all([
+        loadVotes(
+          currentUser,
+          page.map((recipe) => recipe.id),
+        ),
+        loadSocial(
+          currentUser,
+          page.map((recipe) => recipe.user_id),
+        ),
+      ]);
     }
     setLoading(false);
-  }, [common, recipesT, t, video]);
+  }, [loadBank, loadRecipes, loadSocial, loadVotes, panel]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void load();
-    }, 0);
+    }, query.trim() ? 250 : 0);
     window.addEventListener(DATA_EVENT, load);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener(DATA_EVENT, load);
     };
-  }, [load]);
+  }, [load, query]);
 
   const names = useMemo(() => new Map(profiles.map((profile) => [profile.user_id, profile.username])), [profiles]);
   const myUsername = userId ? (names.get(userId) ?? "") : "";
-  const indexed = useMemo(() => indexVotes(votes, userId), [userId, votes]);
-  const followed = useMemo(() => new Set(following), [following]);
-  const needle = query.trim().toLowerCase();
+  const voteTotals = useMemo(() => new Map(recipes.map((recipe) => [recipe.id, recipe.votos_total])), [recipes]);
+  const voted = useMemo(() => new Set(votedIds), [votedIds]);
   const uniqueRecipes = useMemo(
-    () => collapseCommunityRecipes(recipes, indexed.total),
-    [indexed.total, recipes],
+    () => collapseCommunityRecipes(recipes, voteTotals) as CommunityFeedRecipe[],
+    [recipes, voteTotals],
   );
-  const visibleRecipes = uniqueRecipes
-    .filter((recipe) => {
-      const matchesMeal = filter === "all" || recipe.tipo_comida === filter;
-      const matchesMethod = methodFilter === "all" || recipe.metodos_coccion.includes(methodFilter);
-      const matchesQuery =
-        !needle ||
-        recipe.nombre.toLowerCase().includes(needle) ||
-        recipe.ingredientes.some((ingredient) => ingredient.nombre.toLowerCase().includes(needle));
-      const matchesScope = scope === "all" || followed.has(recipe.user_id);
-      return matchesMeal && matchesMethod && matchesQuery && matchesScope;
-    })
-    .sort((a, b) => {
-      if (sort === "month") {
-        const diff = (indexed.month.get(b.id) ?? 0) - (indexed.month.get(a.id) ?? 0);
-        if (diff !== 0) return diff;
-      }
-      return b.created_at.localeCompare(a.created_at);
-    });
-  const visibleIngredients = useMemo(() => {
-    const bank = bankIngredients(ingredients).filter(
-      (ingredient) => !needle || ingredient.nombre.toLowerCase().includes(needle),
-    );
-    return bank.sort((a, b) => a.nombre.localeCompare(b.nombre, locale));
-  }, [ingredients, locale, needle]);
-  const openIngredients = open
-    ? ingredients.filter((ingredient) => ingredient.receta_global_id === open.id)
-    : [];
+  const visibleIngredients = useMemo(
+    () => [...ingredients].sort((a, b) => a.nombre.localeCompare(b.nombre, locale)),
+    [ingredients, locale],
+  );
 
   function failureText(kind: SocialFailure) {
     if (kind === "invalid") return auth("invalidUsername");
@@ -271,7 +233,7 @@ export function ComunidadView() {
 
   async function vote(recipe: CommunityRecipe) {
     if (!userId || !myUsername || votePending) return;
-    const hadVote = indexed.voted.has(recipe.id);
+    const hadVote = voted.has(recipe.id);
     setVotePending(recipe.id);
     const result = await toggleVote(createClient(), userId, recipe.id, hadVote);
     setVotePending("");
@@ -279,17 +241,55 @@ export function ComunidadView() {
       setError(failureText(result));
       return;
     }
-    setVotes((current) =>
-      hadVote
-        ? current.filter((item) => !(item.user_id === userId && item.receta_global_id === recipe.id))
-        : [...current, { user_id: userId, receta_global_id: recipe.id, created_at: new Date().toISOString() }],
+    setVotedIds((current) => (hadVote ? current.filter((id) => id !== recipe.id) : [...current, recipe.id]));
+    setRecipes((current) =>
+      current.map((item) =>
+        item.id === recipe.id
+          ? {
+              ...item,
+              votos_total: Math.max(0, item.votos_total + (hadVote ? -1 : 1)),
+              votos_mes: Math.max(0, item.votos_mes + (hadVote ? -1 : 1)),
+            }
+          : item,
+      ),
     );
+  }
+
+  async function loadMore() {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    const page = (await loadRecipes(recipes.length, true, following)) ?? [];
+    if (userId && page.length > 0) {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from("votos_recetas")
+        .select("receta_global_id")
+        .eq("user_id", userId)
+        .in(
+          "receta_global_id",
+          page.map((recipe) => recipe.id),
+        );
+      const extra = Array.isArray(data)
+        ? data.flatMap((row) => {
+            const record = asRecord(row);
+            const id = record ? asString(record.receta_global_id) : "";
+            return id ? [id] : [];
+          })
+        : [];
+      setVotedIds((current) => [...new Set([...current, ...extra])]);
+      await loadSocial(
+        userId,
+        page.map((recipe) => recipe.user_id),
+      );
+    }
+    setLoadingMore(false);
   }
 
   return (
     <div>
       <PageHeader
         title={t("title")}
+        subtitle={t("subtitle")}
         action={
           <Link href="/perfil" className="text-base font-semibold text-ink">
             {t("yourProfile")}
@@ -360,7 +360,7 @@ export function ComunidadView() {
             ))}
           </div>
           {loading ? <ListSkeleton columns label={common("loading")} /> : null}
-          {!loading && visibleRecipes.length === 0 ? (
+          {!loading && uniqueRecipes.length === 0 ? (
             <EmptyState>
               {scope === "following"
                 ? t("followingEmpty")
@@ -370,13 +370,13 @@ export function ComunidadView() {
             </EmptyState>
           ) : null}
           <div className="grid gap-2 sm:grid-cols-2">
-            {visibleRecipes.map((recipe) => (
+            {uniqueRecipes.map((recipe) => (
               <CommunityRecipeCard
                 key={recipe.id}
                 recipe={recipe}
                 username={names.get(recipe.user_id) ?? null}
-                voteCount={indexed.total.get(recipe.id) ?? 0}
-                voted={indexed.voted.has(recipe.id)}
+                voteCount={recipe.votos_total}
+                voted={voted.has(recipe.id)}
                 canVote={Boolean(myUsername)}
                 pending={votePending === recipe.id}
                 onOpen={() => setOpen(recipe)}
@@ -384,6 +384,16 @@ export function ComunidadView() {
               />
             ))}
           </div>
+          {!loading && hasMore ? (
+            <button
+              type="button"
+              className={`${buttonSecondary} mt-4 w-full`}
+              disabled={loadingMore}
+              onClick={() => void loadMore()}
+            >
+              {loadingMore ? common("loading") : t("loadMore")}
+            </button>
+          ) : null}
         </>
       ) : (
         <>
@@ -430,19 +440,12 @@ export function ComunidadView() {
         <CommunityRecipeModal
           recipe={open}
           username={names.get(open.user_id) ?? null}
-          lines={
-            openIngredients.length > 0
-              ? openIngredients.map((ingredient) => ({
-                  name: ingredient.nombre,
-                  grams: ingredient.gramos,
-                }))
-              : open.ingredientes.map((ingredient) => ({
-                  name: ingredient.nombre,
-                  grams: ingredient.gramos_base,
-                }))
-          }
-          voteCount={indexed.total.get(open.id) ?? 0}
-          voted={indexed.voted.has(open.id)}
+          lines={open.ingredientes.map((ingredient) => ({
+            name: ingredient.nombre,
+            grams: ingredient.gramos_base,
+          }))}
+          voteCount={recipes.find((recipe) => recipe.id === open.id)?.votos_total ?? 0}
+          voted={voted.has(open.id)}
           canVote={Boolean(myUsername)}
           pending={votePending === open.id}
           onVote={() => void vote(open)}

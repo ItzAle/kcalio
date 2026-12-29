@@ -2,6 +2,7 @@ import { asRecord } from "@/lib/parse";
 import { supermarketKey } from "@/lib/supermarkets/normalize";
 import { asArray, httpUrl, postalCode, readNumber, readRecord, readString } from "@/lib/supermarkets/http";
 import type { NormalizedProduct } from "@/lib/supermarkets/types";
+import { createClient } from "@/lib/supabase/server";
 
 const TRACCE_BASE = "https://api-b2b.tracce.es";
 const SEARCH_LIMIT = 3;
@@ -47,10 +48,26 @@ function enqueueTracce<T>(task: () => Promise<T>) {
   return run;
 }
 
-async function tracceFetch(path: string, key: string, signal: AbortSignal) {
+async function persistTracceSlot(signal: AbortSignal) {
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.rpc("esperar_cupo_tracce", {
+      p_min_interval_ms: MIN_INTERVAL_MS,
+    });
+    if (!error && typeof data === "number" && data > 0) {
+      await wait(data, signal);
+      return;
+    }
+  } catch {
+    // Fall back to the in-process interval when the database slot is unavailable.
+  }
   const elapsed = Date.now() - lastCallAt;
   if (elapsed < MIN_INTERVAL_MS) await wait(MIN_INTERVAL_MS - elapsed, signal);
   lastCallAt = Date.now();
+}
+
+async function tracceFetch(path: string, key: string, signal: AbortSignal) {
+  await persistTracceSlot(signal);
   return fetch(`${TRACCE_BASE}${path}`, {
     method: "GET",
     headers: {

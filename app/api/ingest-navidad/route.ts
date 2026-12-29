@@ -8,7 +8,8 @@ import { LinkSourceError, publicHttpUrl } from "@/lib/link-source";
 import { hasNavidadDishes, parseNavidadIngest, type NavidadIngestResult } from "@/lib/navidad-ingest";
 import { forceOllamaFallback, generateOllamaJson } from "@/lib/ollama-fallback";
 import { asRecord, asString } from "@/lib/parse";
-import { createClient } from "@/lib/supabase/server";
+import { isGuardFail, requireApiUser } from "@/lib/api-guard";
+import { enqueueJob } from "@/lib/jobs";
 import { analyzeMp4Path } from "@/lib/video-file";
 
 export const maxDuration = 180;
@@ -42,15 +43,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "config" }, { status: 500 });
   }
 
-  try {
-    const supabase = await createClient();
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) {
-      return Response.json({ error: "unauthorized" }, { status: 401 });
-    }
-  } catch {
-    return Response.json({ error: "config" }, { status: 500 });
-  }
+  const guard = await requireApiUser("ingest-navidad");
+  if (isGuardFail(guard)) return guard.response;
 
   let body: unknown;
   try {
@@ -78,6 +72,7 @@ export async function POST(request: Request) {
   const ai = !force && apiKey ? new GoogleGenAI({ apiKey }) : null;
   const geminiModel = model ?? "";
 
+  return enqueueJob(guard.supabase, guard.userId, "ingest-navidad", async () => {
   try {
     const result = await ingestPublicLink<NavidadIngestResult[]>(pageUrl, locale, {
       fromYoutube: (watch) => {
@@ -115,4 +110,5 @@ export async function POST(request: Request) {
   } catch (error) {
     return failureResponse(error);
   }
+  });
 }

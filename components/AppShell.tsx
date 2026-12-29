@@ -18,7 +18,7 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { VideoIngestModal } from "@/components/VideoIngestModal";
 import { buttonPrimary, buttonSecondary } from "@/components/ui";
 import { Link, usePathname } from "@/i18n/navigation";
-import { OPEN_VIDEO_EVENT } from "@/lib/events";
+import { CLOSE_PAGE_MODALS_EVENT, OPEN_VIDEO_EVENT } from "@/lib/events";
 import { useExitPresence } from "@/lib/presence";
 import { createClient } from "@/lib/supabase/client";
 import { getSupabaseEnv } from "@/lib/supabase/env";
@@ -53,6 +53,11 @@ export function AppShell({
   const [open, setOpen] = useState(false);
   const [menuRoute, setMenuRoute] = useState<string | null>(null);
   const [authed, setAuthed] = useState(signedIn);
+  const [seenSignedIn, setSeenSignedIn] = useState(signedIn);
+  if (signedIn !== seenSignedIn) {
+    setSeenSignedIn(signedIn);
+    setAuthed(signedIn);
+  }
   const menuRef = useRef<HTMLDivElement>(null);
   const routeKey = `${locale}:${pathname}`;
   const menuOpen = menuRoute === routeKey;
@@ -70,15 +75,24 @@ export function AppShell({
   useEffect(() => {
     if (!configured) return;
     const supabase = createClient();
-    supabase.auth.getUser().then(({ data }) => setAuthed(Boolean(data.user)));
+    let cancelled = false;
+    supabase.auth.getUser().then(({ data }) => {
+      if (!cancelled) setAuthed(Boolean(data.user));
+    });
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       setAuthed(Boolean(session));
     });
-    return () => data.subscription.unsubscribe();
-  }, [configured]);
+    return () => {
+      cancelled = true;
+      data.subscription.unsubscribe();
+    };
+  }, [configured, pathname, signedIn]);
 
   useEffect(() => {
-    const openModal = () => setOpen(true);
+    const openModal = () => {
+      window.dispatchEvent(new Event(CLOSE_PAGE_MODALS_EVENT));
+      setOpen(true);
+    };
     window.addEventListener(OPEN_VIDEO_EVENT, openModal);
     return () => window.removeEventListener(OPEN_VIDEO_EVENT, openModal);
   }, []);
@@ -192,7 +206,10 @@ export function AppShell({
               <button
                 type="button"
                 className={`${buttonPrimary} min-h-11 px-3`}
-                onClick={() => setOpen(true)}
+                onClick={() => {
+                  window.dispatchEvent(new Event(CLOSE_PAGE_MODALS_EVENT));
+                  setOpen(true);
+                }}
               >
                 <Video className="h-4 w-4" aria-hidden />
                 <span className="max-sm:sr-only">{t("analyze")}</span>
@@ -257,7 +274,7 @@ export function AppShell({
                 <li key={item.href} className="min-w-0">
                   <Link
                     href={item.href}
-                    className={`relative z-10 flex min-w-0 flex-col items-center gap-1 px-0.5 py-2.5 text-center text-[11px] font-semibold leading-tight ${
+                    className={`relative z-10 flex min-w-0 flex-col items-center gap-1 px-0.5 py-2.5 text-center text-xs font-semibold leading-tight ${
                       active ? "text-lime-ink" : "text-muted"
                     }`}
                   >
@@ -270,7 +287,7 @@ export function AppShell({
             <li className="min-w-0">
               <button
                 type="button"
-                className={`relative z-10 flex w-full min-w-0 flex-col items-center gap-1 px-0.5 py-2.5 text-center text-[11px] font-semibold leading-tight ${
+                className={`relative z-10 flex w-full min-w-0 flex-col items-center gap-1 px-0.5 py-2.5 text-center text-xs font-semibold leading-tight ${
                   menuOpen || secondaryActive ? "text-lime-ink" : "text-muted"
                 }`}
                 aria-expanded={menuOpen}

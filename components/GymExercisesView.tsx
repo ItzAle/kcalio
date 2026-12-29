@@ -119,7 +119,11 @@ export function GymExercisesView({ exercises }: { exercises: Exercise[] }) {
       setError(common("error"));
       return;
     }
-    await supabase.from("rutinas_gym").update({ updated_at: new Date().toISOString() }).eq("id", routineId);
+    await supabase
+      .from("rutinas_gym")
+      .update({ updated_at: new Date().toISOString() })
+      .eq("id", routineId)
+      .eq("user_id", userId);
     setPickRoutine(false);
     setStatus(t("addedToRoutine"));
     setError("");
@@ -127,7 +131,7 @@ export function GymExercisesView({ exercises }: { exercises: Exercise[] }) {
 
   return (
     <GymShell>
-      <PageHeader title={t("title")} />
+      <PageHeader title={t("title")} subtitle={t("subtitle")} />
       <Status>{status}</Status>
       {error ? <p className="mb-4 text-sm font-medium text-danger">{error}</p> : null}
       {exercises.length === 0 ? <EmptyState>{t("emptyCatalog")}</EmptyState> : null}

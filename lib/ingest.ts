@@ -34,9 +34,9 @@ export type IngestResult = {
 function parseProduct(value: unknown): IngestProduct | null {
   const record = asRecord(value);
   if (!record) return null;
-  const nombre = asString(record.nombre);
+  const nombre = asString(record.nombre).slice(0, 120);
   if (!nombre) return null;
-  const notas = asString(record.notas);
+  const notas = asString(record.notas).slice(0, 400);
   const cantidad = asNumber(record.cantidad, 1);
   return {
     nombre,
@@ -54,7 +54,7 @@ function parseProduct(value: unknown): IngestProduct | null {
 function parseRecipe(value: unknown): IngestRecipe | null {
   const record = asRecord(value);
   if (!record) return null;
-  const nombre = asString(record.nombre);
+  const nombre = asString(record.nombre).slice(0, 120);
   if (!nombre) return null;
   const rawIngredients = Array.isArray(record.ingredientes) ? record.ingredientes : [];
   const ingredientes = rawIngredients.flatMap((item) => {
@@ -64,7 +64,7 @@ function parseRecipe(value: unknown): IngestRecipe | null {
     if (!ingredientName) return [];
     const parsed: Ingredient = {
       producto_id: null,
-      nombre: ingredientName,
+      nombre: ingredientName.slice(0, 120),
       gramos_base: Math.max(0, asNumber(ingredient.gramos_base)),
       kcal_100g: Math.max(0, asNumber(ingredient.kcal_100g)),
       proteinas_100g: Math.max(0, asNumber(ingredient.proteinas_100g)),
@@ -74,7 +74,10 @@ function parseRecipe(value: unknown): IngestRecipe | null {
     return parsed.gramos_base > 0 ? [parsed] : [];
   });
   const preparacion = Array.isArray(record.preparacion)
-    ? record.preparacion.map((step) => asString(step)).filter(Boolean)
+    ? record.preparacion
+        .map((step) => asString(step).slice(0, 400))
+        .filter(Boolean)
+        .slice(0, 40)
     : [];
   if (ingredientes.length === 0) return null;
   return {

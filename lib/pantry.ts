@@ -148,14 +148,14 @@ export async function addSelectedToShopping(
   if (listed.error) return { error: listed.error, added: 0, increased: 0 };
 
   const fresh: StockItem[] = [];
-  const bumps: { id: string; cantidad: number }[] = [];
+  const bumps: { id: string; delta: number }[] = [];
   for (const item of unique.values()) {
     const match = listedMatch(listed.items, item.nombre);
     if (!match) {
       fresh.push(item);
       continue;
     }
-    bumps.push({ id: match.id, cantidad: match.cantidad + extraAmount(match, item) });
+    bumps.push({ id: match.id, delta: extraAmount(match, item) });
   }
 
   if (fresh.length > 0) {
@@ -178,10 +178,11 @@ export async function addSelectedToShopping(
   }
 
   for (const bump of bumps) {
-    const { error } = await supabase
-      .from("lista_compra")
-      .update({ cantidad: bump.cantidad, comprado: false })
-      .eq("id", bump.id);
+    if (bump.delta <= 0) continue;
+    const { error } = await supabase.rpc("incrementar_cantidad_lista", {
+      p_id: bump.id,
+      p_delta: bump.delta,
+    });
     if (error) return { error: error.message, added: fresh.length, increased: 0 };
   }
 

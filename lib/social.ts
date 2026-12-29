@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { graphemeLength, hasControlChars } from "@/lib/limits";
 import { asHttpUrl, asMealType, asNumber, asRecord, asString, parseCookMethods, parseIngredients } from "@/lib/parse";
 import {
   ALLERGIES,
@@ -99,7 +100,10 @@ export function missingSocial(message: string) {
     lower.includes("display_name") ||
     lower.includes("votos_recetas") ||
     lower.includes("seguimientos") ||
-    lower.includes("username_disponible")
+    lower.includes("username_disponible") ||
+    lower.includes("listar_recetas_comunidad") ||
+    lower.includes("banco_ingredientes_comunidad") ||
+    lower.includes("trabajos_ia")
   );
 }
 
@@ -146,7 +150,9 @@ export function normalizeDisplayName(value: string) {
 
 export function isDisplayName(value: string) {
   const name = normalizeDisplayName(value);
-  return name.length >= DISPLAY_NAME_MIN && name.length <= DISPLAY_NAME_MAX;
+  if (hasControlChars(name)) return false;
+  const length = graphemeLength(name);
+  return length >= DISPLAY_NAME_MIN && length <= DISPLAY_NAME_MAX;
 }
 
 export function normalizeBio(value: string) {
@@ -155,6 +161,11 @@ export function normalizeBio(value: string) {
 
 export function normalizeCity(value: string) {
   return value.trim().replace(/\s+/g, " ").slice(0, CITY_MAX);
+}
+
+export function isSafeProfileText(value: string, max: number) {
+  if (hasControlChars(value)) return false;
+  return graphemeLength(value) <= max;
 }
 
 function uniqueAllowed<T extends string>(
@@ -228,12 +239,15 @@ export function parseNutrition(value: unknown): NutritionRow | null {
 export function profileFromForm(formData: FormData): SocialProfileInput | null {
   const username = normalizeUsername(String(formData.get("username") ?? ""));
   const displayName = normalizeDisplayName(String(formData.get("display_name") ?? ""));
+  const bio = normalizeBio(String(formData.get("bio") ?? ""));
+  const city = normalizeCity(String(formData.get("ciudad") ?? ""));
   if (!isUsername(username) || !isDisplayName(displayName)) return null;
+  if (!isSafeProfileText(bio, BIO_MAX) || !isSafeProfileText(city, CITY_MAX)) return null;
   return {
     username,
     display_name: displayName,
-    bio: normalizeBio(String(formData.get("bio") ?? "")),
-    ciudad: normalizeCity(String(formData.get("ciudad") ?? "")),
+    bio,
+    ciudad: city,
     intereses: parseInterests(formData.getAll("intereses").map(String)),
   };
 }
@@ -264,8 +278,8 @@ export function parseVotes(value: unknown): VoteRow[] {
 }
 
 export function currentMonthRange(now = new Date()) {
-  const start = new Date(now.getFullYear(), now.getMonth(), 1);
-  const end = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
   return { start, end };
 }
 
@@ -343,14 +357,17 @@ export async function saveSocialProfile(
 ): Promise<SocialFailure | null> {
   const username = normalizeUsername(input.username);
   const displayName = normalizeDisplayName(input.display_name);
+  const bio = normalizeBio(input.bio);
+  const city = normalizeCity(input.ciudad);
   if (!isUsername(username) || !isDisplayName(displayName)) return "invalid";
+  if (!isSafeProfileText(bio, BIO_MAX) || !isSafeProfileText(city, CITY_MAX)) return "invalid";
   const result = await supabase
     .from("perfiles")
     .update({
       username,
       display_name: displayName,
-      bio: normalizeBio(input.bio) || null,
-      ciudad: normalizeCity(input.ciudad) || null,
+      bio: bio || null,
+      ciudad: city || null,
       intereses: parseInterests(input.intereses),
     })
     .eq("user_id", userId);

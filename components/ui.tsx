@@ -4,6 +4,7 @@ import { Apple, ChevronRight, Coffee, Cookie, Moon, Utensils, X, type LucideIcon
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { CLOSE_PAGE_MODALS_EVENT } from "@/lib/events";
 import { formatNumber } from "@/lib/format";
 import { motionDuration } from "@/lib/presence";
 import {
@@ -235,8 +236,15 @@ export function Modal({
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") requestCloseRef.current();
     }
+    function onClosePages() {
+      requestCloseRef.current();
+    }
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(CLOSE_PAGE_MODALS_EVENT, onClosePages);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(CLOSE_PAGE_MODALS_EVENT, onClosePages);
+    };
   }, []);
 
   if (!mounted) return null;
@@ -251,12 +259,12 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative flex h-[100dvh] w-full min-w-0 flex-col bg-surface pt-[env(safe-area-inset-top)] shadow-card sm:h-auto sm:max-h-[92vh] sm:rounded-3xl sm:border sm:border-line sm:pt-0 ${
+        className={`relative flex h-[100dvh] w-full min-w-0 flex-col bg-surface pt-[env(safe-area-inset-top)] shadow-card landscape:max-h-[100dvh] sm:h-auto sm:max-h-[92vh] sm:rounded-3xl sm:border sm:border-line sm:pt-0 ${
           closing ? "modal-out" : "modal-in"
         } ${wide ? "sm:max-w-5xl" : "sm:max-w-lg"}`}
       >
-        <div className="flex items-start gap-3 px-4 pt-4">
-          <h2 className="min-w-0 flex-1 break-words font-display text-3xl font-bold leading-tight sm:text-4xl sm:leading-none">
+        <div className="flex items-start gap-3 px-4 pt-4 landscape:pt-2">
+          <h2 className="min-w-0 flex-1 break-words font-display text-3xl font-bold leading-tight landscape:text-2xl sm:text-4xl sm:leading-none">
             {title}
           </h2>
           <button
@@ -268,9 +276,9 @@ export function Modal({
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="mt-4 min-h-0 flex-1 overflow-y-auto px-4 pb-4">{children}</div>
+        <div className="mt-4 min-h-0 flex-1 overflow-y-auto px-4 pb-4 landscape:mt-2">{children}</div>
         {footer ? (
-          <div className="border-t border-line bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="border-t border-line bg-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] landscape:py-2">
             {footer}
           </div>
         ) : null}
@@ -516,7 +524,7 @@ export function MacroLine({
         {items.map((item) => (
           <li key={item.label} className="min-w-0 rounded-xl bg-background px-2 py-2 text-center">
             <p className={`break-words font-display text-2xl font-bold leading-none ${item.tone}`}>{item.value}</p>
-            <p className="mt-1 break-words text-[11px] font-semibold uppercase leading-tight tracking-wide text-muted">
+            <p className="mt-1 break-words text-xs font-semibold uppercase leading-tight tracking-wide text-muted">
               {item.label}
             </p>
           </li>

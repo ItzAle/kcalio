@@ -131,10 +131,16 @@ export function GymRoutineEditor({
       return;
     }
     const supabase = createClient();
+    const { data: userData } = await supabase.auth.getUser();
+    if (!userData.user) {
+      setError(common("error"));
+      return;
+    }
     const { error: nameError } = await supabase
       .from("rutinas_gym")
       .update({ nombre, updated_at: new Date().toISOString() })
-      .eq("id", routineId);
+      .eq("id", routineId)
+      .eq("user_id", userData.user.id);
     if (nameError) {
       setError(common("error"));
       return;
@@ -149,7 +155,8 @@ export function GymRoutineEditor({
           peso_objetivo_kg: row.weight,
           descanso_seg: row.rest,
         })
-        .eq("id", row.item.id);
+        .eq("id", row.item.id)
+        .eq("user_id", userData.user.id);
       if (updateError) {
         setError(common("error"));
         return;
@@ -189,7 +196,16 @@ export function GymRoutineEditor({
 
   async function removeExercise(id: string) {
     const supabase = createClient();
-    const { error: deleteError } = await supabase.from("rutina_ejercicios").delete().eq("id", id);
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) {
+      setError(common("error"));
+      return;
+    }
+    const { error: deleteError } = await supabase
+      .from("rutina_ejercicios")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", data.user.id);
     if (deleteError) {
       setError(common("error"));
       return;

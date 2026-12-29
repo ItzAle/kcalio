@@ -8,7 +8,8 @@ import { parseIngestResult, parseLocale } from "@/lib/ingest";
 import type { Locale } from "@/lib/types";
 import { LinkSourceError } from "@/lib/link-source";
 import { forceOllamaFallback, generateOllamaJson, warnOllamaFallback } from "@/lib/ollama-fallback";
-import { createClient } from "@/lib/supabase/server";
+import { isGuardFail, requireApiUser } from "@/lib/api-guard";
+import { enqueueJob } from "@/lib/jobs";
 import { analyzeMp4Path } from "@/lib/video-file";
 
 export const maxDuration = 180;
@@ -44,15 +45,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "config" }, { status: 500 });
   }
 
-  try {
-    const supabase = await createClient();
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) {
-      return Response.json({ error: "unauthorized" }, { status: 401 });
-    }
-  } catch {
-    return Response.json({ error: "config" }, { status: 500 });
-  }
+  const guard = await requireApiUser("ingest-video");
+  if (isGuardFail(guard)) return guard.response;
 
   let form: FormData;
   try {
@@ -78,32 +72,34 @@ export async function POST(request: Request) {
   }
 
   const ai = !force && apiKey ? new GoogleGenAI({ apiKey }) : null;
-  let tempDir: string | undefined;
+  const tempDir = await mkdtemp(join(tmpdir(), "kcalio-"));
+  const filePath = join(tempDir, "video.mp4");
+  const bytes = Buffer.from(await video.arrayBuffer());
+  if (bytes.length < 12 || bytes.subarray(4, 8).toString("ascii") !== "ftyp") {
+    await rm(tempDir, { recursive: true, force: true });
+    return Response.json({ error: "invalid_file" }, { status: 400 });
+  }
+  await writeFile(filePath, bytes);
 
-  try {
-    tempDir = await mkdtemp(join(tmpdir(), "kcalio-"));
-    const filePath = join(tempDir, "video.mp4");
-    await writeFile(filePath, Buffer.from(await video.arrayBuffer()));
-
-    if (force) {
-      return Response.json(await ingestFromOllama(filePath, locale, "force"));
-    }
-    if (!ai || !model) {
-      return Response.json({ error: "config" }, { status: 500 });
-    }
-
+  return enqueueJob(guard.supabase, guard.userId, "ingest-video", async () => {
     try {
-      const text = await analyzeMp4Path(ai, model, filePath, locale);
-      return Response.json(parseIngestResult(JSON.parse(text)));
+      if (force) {
+        return Response.json(await ingestFromOllama(filePath, locale, "force"));
+      }
+      if (!ai || !model) {
+        return Response.json({ error: "config" }, { status: 500 });
+      }
+      try {
+        const text = await analyzeMp4Path(ai, model, filePath, locale);
+        return Response.json(parseIngestResult(JSON.parse(text)));
+      } catch (error) {
+        if (!isGeminiQuotaError(error)) throw error;
+        return Response.json(await ingestFromOllama(filePath, locale, "quota"));
+      }
     } catch (error) {
-      if (!isGeminiQuotaError(error)) throw error;
-      return Response.json(await ingestFromOllama(filePath, locale, "quota"));
-    }
-  } catch (error) {
-    return failureResponse(error);
-  } finally {
-    if (tempDir) {
+      return failureResponse(error);
+    } finally {
       await rm(tempDir, { recursive: true, force: true });
     }
-  }
+  });
 }

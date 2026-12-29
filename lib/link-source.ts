@@ -1,3 +1,6 @@
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
+
 const MAX_REDIRECTS = 4;
 const MAX_BYTES = 1_500_000;
 const TIMEOUT_MS = 12_000;
@@ -33,27 +36,67 @@ export function publicHttpUrl(raw: string): URL {
 
 export { youtubeWatchUrl } from "@/lib/recipe-link";
 
-function isBlockedHost(hostname: string) {
-  const host = hostname.replace(/^\[|\]$/g, "").toLowerCase().replace(/\.$/, "");
-  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return true;
-  if (host === "metadata.google.internal" || host === "metadata.internal") return true;
+function hostnameOf(hostname: string) {
+  return hostname.replace(/^\[|\]$/g, "").toLowerCase().replace(/\.$/, "");
+}
+
+function ipv4Octets(host: string) {
+  const match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!match) return null;
+  const octets = match.slice(1).map((part) => Number(part));
+  if (octets.some((part) => part > 255)) return null;
+  return octets;
+}
+
+export function isBlockedIp(address: string) {
+  const host = hostnameOf(address);
+  const mapped = host.match(/^:ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i) ?? host.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i);
+  if (mapped?.[1]) return isBlockedIp(mapped[1]);
   if (host.includes(":")) {
     const normalized = host.split("%")[0] ?? host;
     if (normalized === "::1" || normalized === "::") return true;
     if (normalized.startsWith("fc") || normalized.startsWith("fd") || normalized.startsWith("fe80")) return true;
+    if (normalized.startsWith("ff")) return true;
     return false;
   }
-  const match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (!match) return false;
-  const octets = match.slice(1).map((part) => Number(part));
-  if (octets.some((part) => part > 255)) return true;
+  const octets = ipv4Octets(host);
+  if (!octets) return true;
   const [a, b] = octets;
   if (a === 0 || a === 10 || a === 127) return true;
   if (a === 169 && b === 254) return true;
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
   if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a >= 224) return true;
   return false;
+}
+
+function isBlockedHost(hostname: string) {
+  const host = hostnameOf(hostname);
+  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return true;
+  if (host === "metadata.google.internal" || host === "metadata.internal" || host === "metadata") return true;
+  if (isIP(host)) return isBlockedIp(host);
+  return false;
+}
+
+export async function assertPublicResolvedUrl(url: URL) {
+  if (isBlockedHost(url.hostname) || (url.protocol !== "http:" && url.protocol !== "https:")) {
+    throw new LinkSourceError("invalid_url");
+  }
+  const host = hostnameOf(url.hostname);
+  if (isIP(host)) {
+    if (isBlockedIp(host)) throw new LinkSourceError("invalid_url");
+    return;
+  }
+  let records: { address: string }[];
+  try {
+    records = await lookup(host, { all: true, verbatim: true });
+  } catch {
+    throw new LinkSourceError("unreadable");
+  }
+  if (records.length === 0 || records.some((record) => isBlockedIp(record.address))) {
+    throw new LinkSourceError("invalid_url");
+  }
 }
 
 function attr(tag: string, name: string) {
@@ -155,9 +198,7 @@ async function readLimited(response: Response) {
 export async function fetchPublicPageText(start: URL) {
   let current = start;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-    if (isBlockedHost(current.hostname) || (current.protocol !== "http:" && current.protocol !== "https:")) {
-      throw new LinkSourceError("invalid_url");
-    }
+    await assertPublicResolvedUrl(current);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     let response: Response;

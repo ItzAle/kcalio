@@ -18,11 +18,12 @@ function SubmitButton({ label, pendingLabel }: { label: string; pendingLabel: st
   );
 }
 
-export function AuthForm() {
+export function AuthForm({ confirmFailed = false }: { confirmFailed?: boolean }) {
   const t = useTranslations("auth");
   const common = useTranslations("common");
   const locale = useLocale();
   const [state, formAction] = useActionState(signInAction, initialState);
+  const error = state.error || (confirmFailed ? t("confirmFailed") : "");
 
   return (
     <form action={formAction} className={`${cardClass} mx-auto flex w-full max-w-md flex-col gap-4`}>
@@ -37,7 +38,7 @@ export function AuthForm() {
           name="email"
           autoComplete="email"
           required
-          aria-invalid={state.error ? true : undefined}
+          aria-invalid={error ? true : undefined}
         />
       </label>
       <label className="text-base">
@@ -49,16 +50,16 @@ export function AuthForm() {
           autoComplete="current-password"
           minLength={6}
           required
-          aria-invalid={state.error ? true : undefined}
+          aria-invalid={error ? true : undefined}
         />
         <span className="mt-1 block text-sm text-muted">{t("passwordHint")}</span>
       </label>
-      {state.error ? (
+      {error ? (
         <p
           role="alert"
           className="rounded-2xl border border-danger/40 bg-danger/10 px-3 py-2 text-sm font-semibold text-danger"
         >
-          {state.error}
+          {error}
         </p>
       ) : null}
       <SubmitButton label={t("submitLogin")} pendingLabel={t("pending")} />
