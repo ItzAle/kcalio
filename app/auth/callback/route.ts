@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { loginConfirmErrorPath, safeNextPath } from "@/lib/auth-callback";
+import { markEmailVerified } from "@/lib/email-verify";
 import { originFromRequest } from "@/lib/request-origin";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
@@ -17,6 +18,9 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) return NextResponse.redirect(failUrl);
+
+  const { data } = await supabase.auth.getUser();
+  if (data.user) await markEmailVerified(data.user.id);
 
   return NextResponse.redirect(new URL(nextPath, origin));
 }

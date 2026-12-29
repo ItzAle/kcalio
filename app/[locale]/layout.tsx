@@ -8,6 +8,7 @@ import { AppShell } from "@/components/AppShell";
 import { TimeZoneCookie } from "@/components/TimeZoneCookie";
 import { routing } from "@/i18n/routing";
 import { getOptionalUser } from "@/lib/auth";
+import { readEmailVerified } from "@/lib/email-verify";
 import { requestChristmasSeason } from "@/lib/request-dates";
 
 import "../globals.css";
@@ -71,8 +72,14 @@ export default async function LocaleLayout({
 async function ShellWithSession({ children }: { children: React.ReactNode }) {
   const user = await getOptionalUser();
   const christmasOpen = await requestChristmasSeason();
+  const emailVerified = user ? await readEmailVerified(user.id) : true;
   return (
-    <AppShell signedIn={Boolean(user)} christmasOpen={christmasOpen}>
+    <AppShell
+      signedIn={Boolean(user)}
+      christmasOpen={christmasOpen}
+      emailVerified={emailVerified}
+      verifyEmail={user?.email ?? ""}
+    >
       {children}
     </AppShell>
   );

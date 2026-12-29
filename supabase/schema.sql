@@ -1810,3 +1810,95 @@ $$;
 
 revoke all on function public.banco_ingredientes_comunidad(text) from public;
 grant execute on function public.banco_ingredientes_comunidad(text) to authenticated, service_role;
+
+-- Verificación de correo diferida: el usuario entra al registrarse y confirma después.
+-- Vuelve a ejecutar este bloque si la base ya existía.
+-- En Authentication → Providers → Email hay que desactivar Confirm email.
+
+alter table public.perfiles add column if not exists email_verified boolean;
+
+update public.perfiles
+set email_verified = true
+where email_verified is null;
+
+alter table public.perfiles alter column email_verified set default false;
+alter table public.perfiles alter column email_verified set not null;
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  raw_name text;
+  raw_display text;
+  raw_bio text;
+  raw_city text;
+  raw_interests text[];
+  raw_goal text;
+  raw_diet text;
+  raw_allergies text[];
+  raw_prefs text[];
+begin
+  raw_name := lower(btrim(coalesce(new.raw_user_meta_data ->> 'username', '')));
+  if raw_name !~ '^[a-z0-9_]{3,20}$' then
+    return new;
+  end if;
+
+  raw_display := nullif(btrim(coalesce(new.raw_user_meta_data ->> 'display_name', '')), '');
+  if raw_display is not null and char_length(raw_display) not between 2 and 40 then
+    raw_display := null;
+  end if;
+  raw_bio := nullif(left(btrim(coalesce(new.raw_user_meta_data ->> 'bio', '')), 160), '');
+  raw_city := nullif(left(btrim(coalesce(new.raw_user_meta_data ->> 'ciudad', '')), 60), '');
+  raw_interests := public.meta_text_array(
+    new.raw_user_meta_data,
+    'intereses',
+    array['casera', 'rapida', 'batch', 'reposteria', 'internacional', 'saludable']
+  );
+
+  begin
+    insert into public.perfiles (user_id, username, display_name, bio, ciudad, intereses, email_verified)
+    values (new.id, raw_name, raw_display, raw_bio, raw_city, raw_interests, false);
+  exception
+    when unique_violation then
+      raise exception 'username_taken';
+  end;
+
+  raw_goal := coalesce(new.raw_user_meta_data ->> 'objetivo', '');
+  raw_diet := coalesce(new.raw_user_meta_data ->> 'dieta', '');
+  if raw_goal in ('perder', 'mantener', 'ganar', 'ganar_peso', 'comer_mejor')
+     and raw_diet in ('omnivora', 'vegetariana', 'vegana', 'pescetariana') then
+    raw_allergies := public.meta_text_array(
+      new.raw_user_meta_data,
+      'alergias',
+      array['gluten', 'lactosa', 'frutos_secos', 'huevo', 'marisco', 'soja']
+    );
+    raw_prefs := public.meta_text_array(
+      new.raw_user_meta_data,
+      'preferencias',
+      array['picante', 'sin_picante', 'pocos_ingredientes', 'alto_proteina']
+    );
+    insert into public.perfil_nutricion (user_id, objetivo, dieta, alergias, preferencias)
+    values (new.id, raw_goal, raw_diet, raw_allergies, raw_prefs)
+    on conflict (user_id) do update
+    set
+      objetivo = excluded.objetivo,
+      dieta = excluded.dieta,
+      alergias = excluded.alergias,
+      preferencias = excluded.preferencias,
+      updated_at = now();
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.handle_new_user() from public;
+revoke all on function public.handle_new_user() from anon, authenticated;
+
+revoke insert, update on table public.perfiles from authenticated;
+grant insert (user_id, username, display_name, bio, ciudad, intereses) on table public.perfiles to authenticated;
+grant update (username, display_name, bio, ciudad, intereses) on table public.perfiles to authenticated;
+grant select, insert, update on table public.perfiles to service_role;

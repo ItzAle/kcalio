@@ -14,6 +14,7 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { AccountMenuPanel, isSecondaryPath } from "@/components/AccountMenu";
+import { EmailVerifyBanner } from "@/components/EmailVerifyBanner";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { VideoIngestModal } from "@/components/VideoIngestModal";
 import { buttonPrimary, buttonSecondary } from "@/components/ui";
@@ -40,10 +41,14 @@ export function AppShell({
   children,
   signedIn,
   christmasOpen,
+  emailVerified,
+  verifyEmail,
 }: {
   children: React.ReactNode;
   signedIn: boolean;
   christmasOpen: boolean;
+  emailVerified: boolean;
+  verifyEmail: string;
 }) {
   const t = useTranslations("nav");
   const landing = useTranslations("landing");
@@ -243,6 +248,7 @@ export function AppShell({
             ) : null}
           </div>
         </div>
+        {appChrome && !emailVerified && verifyEmail ? <EmailVerifyBanner email={verifyEmail} /> : null}
       </header>
       <main
         className={
