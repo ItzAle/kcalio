@@ -4,6 +4,7 @@ import { ChevronRight, MapPin, Pencil, ThumbsUp } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CommunityRecipeModal } from "@/components/CommunityPieces";
+import { DeleteAccountForm } from "@/components/DeleteAccountForm";
 import {
   CardGridSkeleton,
   EmptyState,
@@ -222,22 +223,53 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
     }
     const mineRecord = mine ? profile : asRecord(mineResult.data);
     const ownName = mineRecord ? normalizeUsername(asString(mineRecord.username)) : "";
-    const [recipeResult, ingredientResult, voteResult, followerResult, followingResult, followResult] =
-      await Promise.all([
-        supabase.from("recetas_globales").select("*").eq("user_id", foundId).order("created_at", { ascending: false }),
-        supabase.from("ingredientes_globales").select("id, receta_global_id, nombre, gramos").eq("user_id", foundId),
-        supabase.from("votos_recetas").select("user_id, receta_global_id, created_at"),
-        supabase.from("seguimientos").select("*", { count: "exact", head: true }).eq("followed_id", foundId),
-        supabase.from("seguimientos").select("*", { count: "exact", head: true }).eq("follower_id", foundId),
-        currentUser && currentUser !== foundId
-          ? supabase
-              .from("seguimientos")
-              .select("followed_id")
-              .eq("follower_id", currentUser)
-              .eq("followed_id", foundId)
-              .maybeSingle()
-          : Promise.resolve({ data: null, error: null }),
-      ]);
+    let recipeRows: unknown = [];
+    let ingredientRows: unknown = [];
+    let followerCount = 0;
+    let followingCount = 0;
+    let cachedOk = false;
+    if (!mine) {
+      const cachedResponse = await fetch(`/api/perfil-publico?u=${encodeURIComponent(foundName)}`);
+      const cachedPayload: unknown = await cachedResponse.json().catch(() => null);
+      const cached = asRecord(cachedPayload);
+      if (cachedResponse.ok && cached) {
+        recipeRows = cached.recipes;
+        ingredientRows = cached.ingredients;
+        followerCount = asNumber(cached.followers);
+        followingCount = asNumber(cached.following);
+        cachedOk = Array.isArray(recipeRows) && Array.isArray(ingredientRows);
+      }
+    }
+    const [recipeResult, ingredientResult, followerResult, followingResult, followResult] = await Promise.all([
+      mine || !cachedOk
+        ? supabase.from("recetas_globales").select("*").eq("user_id", foundId).order("created_at", { ascending: false })
+        : Promise.resolve({ data: recipeRows, error: null }),
+      mine || !cachedOk
+        ? supabase.from("ingredientes_globales").select("id, receta_global_id, nombre, gramos").eq("user_id", foundId)
+        : Promise.resolve({ data: ingredientRows, error: null }),
+      mine || !cachedOk
+        ? supabase.from("seguimientos").select("*", { count: "exact", head: true }).eq("followed_id", foundId)
+        : Promise.resolve({ count: followerCount, error: null }),
+      mine || !cachedOk
+        ? supabase.from("seguimientos").select("*", { count: "exact", head: true }).eq("follower_id", foundId)
+        : Promise.resolve({ count: followingCount, error: null }),
+      currentUser && currentUser !== foundId
+        ? supabase
+            .from("seguimientos")
+            .select("followed_id")
+            .eq("follower_id", currentUser)
+            .eq("followed_id", foundId)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+    ]);
+    const recipeIds = parseCommunityRecipes(recipeResult.data).map((recipe) => recipe.id);
+    const voteResult =
+      recipeIds.length === 0
+        ? { data: [], error: null }
+        : await supabase
+            .from("votos_recetas")
+            .select("user_id, receta_global_id, created_at")
+            .in("receta_global_id", recipeIds);
     const socialMessage =
       recipeResult.error?.message ??
       ingredientResult.error?.message ??
@@ -571,7 +603,7 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
       {!loading && profileId ? (
         <>
           <section className={`${cardClass} overflow-hidden p-0`}>
-            <div className="h-20 bg-[radial-gradient(circle_at_12%_20%,rgb(198_239_45_/_0.35),transparent_42%)] sm:h-24" />
+            <div className="h-20 bg-[radial-gradient(circle_at_12%_20%,color-mix(in_srgb,var(--lime)_35%,transparent),transparent_42%)] sm:h-24" />
             <div className="px-4 pb-5 sm:px-6">
               <div className="-mt-10 flex flex-col gap-4 sm:-mt-12 sm:flex-row sm:items-end sm:justify-between">
                 <div className="flex items-end gap-4">
@@ -1032,6 +1064,7 @@ export function PerfilView({ username = "", mine = false }: { username?: string;
           onClose={() => setOpen(null)}
         />
       ) : null}
+      {mine && profileId ? <DeleteAccountForm /> : null}
       {peopleKind ? (
         <Modal title={peopleKind === "followers" ? t("followersTitle") : t("followingTitle")} onClose={() => setPeopleKind(null)}>
           {peopleLoading ? <ListSkeleton rows={3} label={common("loading")} /> : null}

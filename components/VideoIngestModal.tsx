@@ -20,6 +20,7 @@ import { publishCommunity } from "@/lib/community";
 import { notifyDataChanged } from "@/lib/events";
 import { rememberIngredients } from "@/lib/pantry";
 import { createClient } from "@/lib/supabase/client";
+import { jobErrorCode, postJob, waitForJob } from "@/lib/poll-job";
 import { isLocale, type Ingredient } from "@/lib/types";
 
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -61,6 +62,15 @@ export function VideoIngestModal({ onClose }: { onClose: () => void }) {
   const [result, setResult] = useState<IngestResult | null>(null);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<"recipe" | "ingredients">("recipe");
+  const lastFileRef = useRef<File | null>(null);
+  const [retryable, setRetryable] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      xhrRef.current?.abort();
+      abortRef.current?.abort();
+    };
+  }, []);
 
   function fail(code: string) {
     if (code === "unauthorized") setError(t("unauthorized"));
@@ -71,6 +81,7 @@ export function VideoIngestModal({ onClose }: { onClose: () => void }) {
     else if (code === "invalid_file") setError(t("invalidType"));
     else if (code === "invalid_url") setError(t("invalidUrl"));
     else if (code === "unreadable") setError(t("unreadable"));
+    else if (code === "network") setError(t("network"));
     else setError(linkModeRef.current ? t("linkFailed") : t("failed"));
     setPhase("pick");
   }
@@ -90,6 +101,8 @@ export function VideoIngestModal({ onClose }: { onClose: () => void }) {
       setError(t("tooLarge"));
       return;
     }
+    lastFileRef.current = file;
+    setRetryable(true);
     setError("");
     linkModeRef.current = false;
     setLinkMode(false);
@@ -109,21 +122,37 @@ export function VideoIngestModal({ onClose }: { onClose: () => void }) {
     };
     xhr.onload = () => {
       if (xhr.status === 0) return;
-      setProgress(100);
-      let body: { error?: string } = {};
+      setProgress(90);
+      let body: { error?: string; jobId?: string } = {};
       try {
-        body = JSON.parse(xhr.responseText) as { error?: string };
+        body = JSON.parse(xhr.responseText) as { error?: string; jobId?: string };
       } catch {
         fail("gemini");
+        return;
+      }
+      if (xhr.status === 202 && body.jobId) {
+        const controller = new AbortController();
+        abortRef.current = controller;
+        void waitForJob(body.jobId, 180_000, controller.signal)
+          .then((payload) => {
+            setProgress(100);
+            showResult(payload as IngestResult);
+          })
+          .catch((error: unknown) => {
+            if (error instanceof DOMException && error.name === "AbortError") return;
+            fail(jobErrorCode(error));
+          });
         return;
       }
       if (xhr.status < 200 || xhr.status >= 300 || body.error) {
         fail(body.error ?? "gemini");
         return;
       }
+      setProgress(100);
       showResult(body as IngestResult);
     };
-    xhr.onerror = () => fail("gemini");
+    xhr.onerror = () => fail("network");
+    xhr.ontimeout = () => fail("network");
     xhr.send(form);
   }
 
@@ -141,6 +170,7 @@ export function VideoIngestModal({ onClose }: { onClose: () => void }) {
       return;
     }
     setError("");
+    setRetryable(true);
     linkModeRef.current = true;
     setLinkMode(true);
     xhrRef.current?.abort();
@@ -149,30 +179,23 @@ export function VideoIngestModal({ onClose }: { onClose: () => void }) {
     abortRef.current = controller;
     setPhase("upload");
     setProgress(12);
-    void fetch("/api/ingest-link", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url: value, locale }),
-      signal: controller.signal,
-    })
-      .then(async (response) => {
+    void postJob(
+      "/api/ingest-link",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: value, locale }),
+        signal: controller.signal,
+      },
+      180_000,
+    )
+      .then((payload) => {
         setProgress(100);
-        let payload: { error?: string } = {};
-        try {
-          payload = (await response.json()) as { error?: string };
-        } catch {
-          fail("gemini");
-          return;
-        }
-        if (!response.ok || payload.error) {
-          fail(payload.error ?? "gemini");
-          return;
-        }
         showResult(payload as IngestResult);
       })
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
-        fail("gemini");
+        fail(jobErrorCode(error) === "network" ? "network" : jobErrorCode(error));
       });
   }
 
@@ -369,6 +392,18 @@ export function VideoIngestModal({ onClose }: { onClose: () => void }) {
             </button>
           </form>
           {error ? <p className="text-sm font-medium text-danger">{error}</p> : null}
+          {error && retryable ? (
+            <button
+              type="button"
+              className={buttonSecondary}
+              onClick={() => {
+                if (link.trim()) startLink();
+                else if (lastFileRef.current) startUpload(lastFileRef.current);
+              }}
+            >
+              {t("retry")}
+            </button>
+          ) : null}
         </div>
       ) : null}
 

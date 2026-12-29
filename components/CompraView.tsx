@@ -24,6 +24,7 @@ import { DATA_EVENT, notifyDataChanged } from "@/lib/events";
 import { formatEuro, formatNumber } from "@/lib/format";
 import { parseLista } from "@/lib/parse";
 import { createClient } from "@/lib/supabase/client";
+import { NAME_MAX } from "@/lib/limits";
 import { CATEGORIES, UNITS, type Category, type ListaCompraItem, type Unit } from "@/lib/types";
 
 function formatAmount(value: number, locale: string) {
@@ -51,6 +52,7 @@ export function CompraView() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftQty, setDraftQty] = useState("");
   const [draftUnit, setDraftUnit] = useState<Unit>("ud");
@@ -90,9 +92,14 @@ export function CompraView() {
     }, 0);
     const onUpdate = () => void load();
     window.addEventListener(DATA_EVENT, onUpdate);
+    const onFocus = () => void load();
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener(DATA_EVENT, onUpdate);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
     };
   }, [load]);
 
@@ -121,8 +128,10 @@ export function CompraView() {
   const noVisible = visiblePending.length === 0 && visibleBought.length === 0;
 
   async function addItem() {
+    if (submitting) return;
     const amount = Number(cantidad.replace(",", "."));
-    if (!nombre.trim()) {
+    const customName = nombre.trim().slice(0, NAME_MAX);
+    if (!customName) {
       setError(common("required"));
       return;
     }
@@ -130,19 +139,45 @@ export function CompraView() {
       setError(common("invalidNumber"));
       return;
     }
+    setSubmitting(true);
     const supabase = createClient();
     const { data } = await supabase.auth.getUser();
-    if (!data.user) return;
+    if (!data.user) {
+      setSubmitting(false);
+      setError(common("error"));
+      return;
+    }
+    const existing = items.find(
+      (item) => !item.comprado && item.nombre.trim().toLowerCase() === customName.toLowerCase(),
+    );
+    if (existing) {
+      const { error: bumpError } = await supabase.rpc("incrementar_cantidad_lista", {
+        p_id: existing.id,
+        p_delta: amount,
+      });
+      setSubmitting(false);
+      if (bumpError) {
+        setError(common("error"));
+        return;
+      }
+      setNombre("");
+      setCantidad("1");
+      setAdding(false);
+      setStatus(t("saved"));
+      notifyDataChanged();
+      return;
+    }
     const { error: insertError } = await supabase.from("lista_compra").insert({
       user_id: data.user.id,
       producto_id: null,
-      nombre_custom: nombre.trim(),
+      nombre_custom: customName,
       categoria,
       cantidad: amount,
       unidad,
       comprado: false,
       notas: null,
     });
+    setSubmitting(false);
     if (insertError) {
       setError(common("error"));
       return;
@@ -156,10 +191,16 @@ export function CompraView() {
 
   async function toggle(item: ListaCompraItem) {
     const supabase = createClient();
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) {
+      setError(common("error"));
+      return;
+    }
     const { error: updateError } = await supabase
       .from("lista_compra")
       .update({ comprado: !item.comprado })
-      .eq("id", item.id);
+      .eq("id", item.id)
+      .eq("user_id", data.user.id);
     if (updateError) {
       setError(common("error"));
       return;
@@ -179,10 +220,16 @@ export function CompraView() {
       return;
     }
     const supabase = createClient();
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) {
+      setError(common("error"));
+      return;
+    }
     const { error: updateError } = await supabase
       .from("lista_compra")
       .update({ cantidad: amount, unidad: draftUnit })
-      .eq("id", item.id);
+      .eq("id", item.id)
+      .eq("user_id", data.user.id);
     if (updateError) {
       setError(common("error"));
       return;
@@ -200,7 +247,16 @@ export function CompraView() {
   async function removeItem(item: ListaCompraItem) {
     if (!window.confirm(t("removeConfirm"))) return;
     const supabase = createClient();
-    const { error: deleteError } = await supabase.from("lista_compra").delete().eq("id", item.id);
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) {
+      setError(common("error"));
+      return;
+    }
+    const { error: deleteError } = await supabase
+      .from("lista_compra")
+      .delete()
+      .eq("id", item.id)
+      .eq("user_id", data.user.id);
     if (deleteError) {
       setError(common("error"));
       return;
@@ -310,29 +366,37 @@ export function CompraView() {
     item: ListaCompraItem,
     product: { supermarket: string; productName: string; price: number; imageUrl: string | null },
   ) {
-    const supabase = createClient();
-    const { error: updateError } = await supabase
-      .from("lista_compra")
-      .update({
-        supermercado_elegido: product.supermarket,
-        producto_elegido: product.productName,
-        precio_estimado: product.price,
-        imagen_producto: product.imageUrl,
-      })
-      .eq("id", item.id);
-    if (updateError) {
-      setError(schemaError(updateError.message) ? t("schemaPrices") : common("error"));
-      throw new Error(updateError.message);
+    const response = await fetch("/api/select-price", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        itemId: item.id,
+        supermarket: product.supermarket,
+        productName: product.productName,
+        query: item.nombre,
+        price: product.supermarket === "manual" ? product.price : undefined,
+      }),
+    });
+    const payload: unknown = await response.json().catch(() => null);
+    const record = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : null;
+    if (!response.ok || !record) {
+      const code = typeof record?.error === "string" ? record.error : "";
+      setError(code === "schema" ? t("schemaPrices") : common("error"));
+      throw new Error(code || "save");
     }
+    const price = typeof record.price === "number" ? record.price : Number(record.price);
+    const supermarket = typeof record.supermarket === "string" ? record.supermarket : product.supermarket;
+    const productName = typeof record.productName === "string" ? record.productName : product.productName;
+    const imageUrl = typeof record.imageUrl === "string" ? record.imageUrl : null;
     setItems((current) =>
       current.map((entry) =>
         entry.id === item.id
           ? {
               ...entry,
-              supermercado_elegido: product.supermarket,
-              producto_elegido: product.productName,
-              precio_estimado: product.price,
-              imagen_producto: product.imageUrl,
+              supermercado_elegido: supermarket,
+              producto_elegido: productName,
+              precio_estimado: Number.isFinite(price) ? price : product.price,
+              imagen_producto: imageUrl,
             }
           : entry,
       ),
@@ -342,6 +406,11 @@ export function CompraView() {
 
   async function clearPrice(item: ListaCompraItem) {
     const supabase = createClient();
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) {
+      setError(common("error"));
+      return;
+    }
     const { error: updateError } = await supabase
       .from("lista_compra")
       .update({
@@ -350,7 +419,8 @@ export function CompraView() {
         precio_estimado: null,
         imagen_producto: null,
       })
-      .eq("id", item.id);
+      .eq("id", item.id)
+      .eq("user_id", data.user.id);
     if (updateError) {
       setError(schemaError(updateError.message) ? t("schemaPrices") : common("error"));
       return;
@@ -525,7 +595,7 @@ export function CompraView() {
 
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <PageHeader title={t("title")} />
+      <PageHeader title={t("title")} subtitle={t("subtitle")} />
       <Status>{status}</Status>
       {error ? <p className={`mb-4 ${errorText}`}>{error}</p> : null}
 
@@ -552,6 +622,8 @@ export function CompraView() {
             />
           </div>
           {pendingCount === 0 ? <p className="mt-3 text-sm font-semibold text-kcal">{t("allBought")}</p> : null}
+          <p className="mt-3 text-sm text-muted">{t("hintCheck")}</p>
+          <p className="mt-1 text-sm text-muted">{t("hintClear")}</p>
         </section>
       ) : null}
 
@@ -637,7 +709,12 @@ export function CompraView() {
           }}
         >
           <Field label={t("customName")}>
-            <input className={inputClass} value={nombre} onChange={(event) => setNombre(event.target.value)} />
+            <input
+              className={inputClass}
+              value={nombre}
+              maxLength={NAME_MAX}
+              onChange={(event) => setNombre(event.target.value)}
+            />
           </Field>
           <CategorySelect label={common("category")} value={categoria} onChange={setCategoria} />
           <Field label={t("quantity")}>
@@ -649,7 +726,7 @@ export function CompraView() {
             />
           </Field>
           <UnitSelect label={t("unit")} value={unidad} onChange={setUnidad} />
-          <button type="submit" className={buttonPrimary}>
+          <button type="submit" className={buttonPrimary} disabled={submitting} aria-busy={submitting}>
             {t("addItem")}
           </button>
         </form>

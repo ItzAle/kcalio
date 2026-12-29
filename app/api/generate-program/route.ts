@@ -19,7 +19,8 @@ import {
   type ProgramSessionDraft,
 } from "@/lib/program";
 import { programPrompt, programResponseSchema } from "@/lib/program-ai";
-import { createClient } from "@/lib/supabase/server";
+import { isGuardFail, requireApiUser } from "@/lib/api-guard";
+import { enqueueJob } from "@/lib/jobs";
 
 export const maxDuration = 300;
 
@@ -68,17 +69,9 @@ function parseGeminiSessions(value: unknown): ParsedSession[] {
 }
 
 export async function POST(request: Request) {
-  let supabase: Awaited<ReturnType<typeof createClient>>;
-  try {
-    supabase = await createClient();
-  } catch {
-    return Response.json({ error: "config" }, { status: 500 });
-  }
-
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) {
-    return Response.json({ error: "unauthorized" }, { status: 401 });
-  }
+  const guard = await requireApiUser("generate-program");
+  if (isGuardFail(guard)) return guard.response;
+  const { supabase, userId } = guard;
 
   let body: unknown = {};
   try {
@@ -91,6 +84,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "invalid" }, { status: 400 });
   }
 
+  return enqueueJob(supabase, userId, "generate-program", async () => {
   const catalog = await loadExerciseCatalog();
   const pool = filterCatalog(catalog, input.lugar, input.equipo_casa, input.musculos);
   if (pool.length < 4) {
@@ -116,7 +110,7 @@ export async function POST(request: Request) {
 
   const { error: profileError } = await supabase.from("perfil_entreno").upsert(
     {
-      user_id: data.user.id,
+      user_id: userId,
       peso_kg: input.peso_kg,
       altura_cm: input.altura_cm,
       edad: input.edad,
@@ -210,7 +204,7 @@ export async function POST(request: Request) {
 
   const trainMenu = await generateMenuForUser(
     supabase,
-    data.user.id,
+    userId,
     input.locale,
     distributeMeals(targets.kcalEntreno, input.tomas),
   );
@@ -220,7 +214,7 @@ export async function POST(request: Request) {
 
   const restMenu = await generateMenuForUser(
     supabase,
-    data.user.id,
+    userId,
     input.locale,
     distributeMeals(targets.kcalDescanso, input.tomas),
   );
@@ -240,5 +234,6 @@ export async function POST(request: Request) {
     restWeekdays: restDays,
     menuEntreno: trainMenu.menu,
     menuDescanso: restMenu.menu,
+  });
   });
 }

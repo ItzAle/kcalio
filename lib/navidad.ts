@@ -101,7 +101,7 @@ export async function syncNavidadCompra(
     };
 
     if (previous) {
-      const { error } = await supabase.from("navidad_compra").update(payload).eq("id", previous.id);
+      const { error } = await supabase.from("navidad_compra").update(payload).eq("id", previous.id).eq("user_id", userId);
       if (error) return { error: error.message };
       continue;
     }

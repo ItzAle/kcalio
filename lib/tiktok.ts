@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pageToPromptText, LinkSourceError, publicHttpUrl } from "@/lib/link-source";
+import { assertPublicResolvedUrl, pageToPromptText, LinkSourceError, publicHttpUrl } from "@/lib/link-source";
 import { asNumber, asRecord, asString } from "@/lib/parse";
 
 const PAGE_BYTES = 2_000_000;
@@ -132,6 +132,7 @@ async function fetchPage(start: URL) {
   const jar = new Map<string, string>();
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     if (!isTiktokPageUrl(current)) throw new LinkSourceError("invalid_url");
+    await assertPublicResolvedUrl(current);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), PAGE_TIMEOUT_MS);
     let response: Response;
@@ -175,6 +176,7 @@ async function fetchPage(start: URL) {
 async function downloadMp4(rawUrl: string, referer: string, cookie: string, dest: string) {
   let current = assertHttpsHost(rawUrl, VIDEO_HOSTS);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    await assertPublicResolvedUrl(current);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), VIDEO_TIMEOUT_MS);
     let response: Response;

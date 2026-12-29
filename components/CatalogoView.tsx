@@ -128,7 +128,7 @@ export function CatalogoView() {
     const { data: userData } = await supabase.auth.getUser();
     if (!userData.user) return;
     const payload = {
-      nombre: draft.nombre.trim(),
+      nombre: draft.nombre.trim().slice(0, 120),
       categoria: draft.categoria,
       kcal_100g: kcal,
       proteinas_100g: proteinas,
@@ -137,7 +137,7 @@ export function CatalogoView() {
       notas: draft.notas.trim() || null,
     };
     const result = editingId
-      ? await supabase.from("productos").update(payload).eq("id", editingId)
+      ? await supabase.from("productos").update(payload).eq("id", editingId).eq("user_id", userData.user.id)
       : await supabase.from("productos").insert({ ...payload, user_id: userData.user.id });
     if (result.error) {
       setError(common("error"));
@@ -151,7 +151,12 @@ export function CatalogoView() {
   async function remove(id: string) {
     if (!window.confirm(common("confirmDelete"))) return;
     const supabase = createClient();
-    const { error: deleteError } = await supabase.from("productos").delete().eq("id", id);
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) {
+      setError(common("error"));
+      return;
+    }
+    const { error: deleteError } = await supabase.from("productos").delete().eq("id", id).eq("user_id", data.user.id);
     if (deleteError) {
       setError(common("error"));
       return;
@@ -164,6 +169,7 @@ export function CatalogoView() {
     <div>
       <PageHeader
         title={t("title")}
+        subtitle={t("subtitle")}
         action={
           <button type="button" className={`${buttonPrimary} w-full sm:w-auto`} onClick={openCreate}>
             {t("addFood")}
@@ -229,6 +235,7 @@ export function CatalogoView() {
               <input
                 className={inputClass}
                 value={draft.nombre}
+                maxLength={120}
                 onChange={(event) => setDraft({ ...draft, nombre: event.target.value })}
               />
             </Field>

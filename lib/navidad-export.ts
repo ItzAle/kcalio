@@ -1,5 +1,20 @@
+import type { Workbook } from "exceljs";
 import type { DishType, NavidadCompraItem, NavidadPlato, Unit } from "@/lib/types";
 import { purposeForItem } from "@/lib/navidad";
+
+type ExcelBrowserModule = {
+  Workbook: new () => Workbook;
+};
+
+function asExcelBrowser(value: unknown): ExcelBrowserModule | null {
+  if (!value || typeof value !== "object") return null;
+  const record = value as { default?: unknown; Workbook?: unknown };
+  const candidate = record.default && typeof record.default === "object" ? record.default : value;
+  if (!candidate || typeof candidate !== "object") return null;
+  const excel = candidate as { Workbook?: unknown };
+  if (typeof excel.Workbook !== "function") return null;
+  return excel as ExcelBrowserModule;
+}
 
 export type NavidadExcelLabels = {
   sheetShopping: string;
@@ -33,7 +48,10 @@ export async function buildNavidadWorkbook(
   shopping: NavidadCompraItem[],
   labels: NavidadExcelLabels,
 ) {
-  const ExcelJS = (await import("exceljs")).default;
+  const ExcelJS = asExcelBrowser(await import("exceljs/dist/exceljs.min.js"));
+  if (!ExcelJS) {
+    throw new Error("excel");
+  }
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "FATFIT";
 

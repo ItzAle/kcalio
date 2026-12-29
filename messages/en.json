@@ -75,6 +75,7 @@
     "emailNotConfirmed": "Confirm your email before signing in. Check your inbox.",
     "alreadyRegistered": "That email already has an account. Sign in with your password.",
     "weakPassword": "The password must be at least 6 characters.",
+    "passwordSpaces": "The password cannot be empty or only spaces.",
     "missingFields": "Enter your email and password.",
     "username": "Username",
     "usernameHint": "3 to 20 characters: letters, numbers, or _.",
@@ -86,6 +87,7 @@
     "invalidEmail": "That email address is not valid.",
     "pending": "One moment…",
     "genericError": "Sign-in could not be completed.",
+    "confirmFailed": "The email could not be confirmed. Request a new link or sign up again.",
     "backHome": "Back home",
     "next": "Next",
     "back": "Back",
@@ -95,7 +97,12 @@
     "stepNutritionHint": "These answers stay private and help you cook your way.",
     "missingDisplayName": "Enter the name other people will see.",
     "invalidDisplayName": "The display name needs 2 to 40 characters.",
-    "missingNutrition": "Choose a goal and a diet type."
+    "missingNutrition": "Choose a goal and a diet type.",
+    "deleteAccount": "Delete account",
+    "deleteHint": "This removes your profile, recipes, shopping list, and plans. It cannot be undone.",
+    "deleteConfirm": "Type DELETE to confirm.",
+    "deleteConfig": "SUPABASE_SERVICE_ROLE_KEY is missing on the server, so the account cannot be deleted.",
+    "deletePending": "Deleting…"
   },
   "dashboard": {
     "title": "Home",
@@ -327,6 +334,7 @@
     "claimHint": "You need one to vote, follow people, and show up as the author.",
     "claimSave": "Save username",
     "yourProfile": "Your profile",
+    "loadMore": "Load more",
     "missingSocial": "The profile, vote, or nutrition tables are missing. Run the end of supabase/schema.sql in Supabase."
   },
   "profile": {
@@ -453,6 +461,7 @@
     "alreadyInShopping": "Those ingredients were already on the shopping list.",
     "schema": "The database needs an update. Run the end of supabase/schema.sql.",
     "generateFailed": "The dishes could not be prepared. Try again.",
+    "network": "There is no connection. Check the network and try again.",
     "busy": "Gemini is busy right now. Wait a few seconds and generate again.",
     "config": "GEMINI_API_KEY or GEMINI_MODEL is missing on the server.",
     "model": "That Gemini model is no longer available. In .env.local use GEMINI_MODEL=gemini-3.5-flash-lite and restart the server.",
@@ -505,6 +514,8 @@
     "invalidType": "The file must be an .mp4.",
     "tooLarge": "The video is larger than 50 MB.",
     "failed": "The video could not be analyzed.",
+    "network": "There is no connection. Check the network and try again.",
+    "retry": "Retry",
     "noneDetected": "No groceries or recipe were detected. Try another video.",
     "kindCompra": "Groceries",
     "kindReceta": "Recipe",
@@ -651,6 +662,14 @@
     "heroSubtitle": "Paste a YouTube or TikTok link, review ingredients and macros, and send to the list only what you are missing. The text comes back in your language.",
     "heroPrimary": "Start free",
     "heroSecondary": "I already have an account",
+    "trustEyebrow": "Why FATFIT",
+    "trustTitle": "You review. The app does the math.",
+    "trust1Title": "You confirm every recipe",
+    "trust1Body": "The analysis suggests ingredients and macros. Nothing is saved until you review it.",
+    "trust2Title": "Calories are calculated here",
+    "trust2Body": "Grams and servings scale from each food's figures, not from a loose guess.",
+    "trust3Title": "Spanish or English",
+    "trust3Body": "The recipe and the list come back in the language you choose, even if the video is in another.",
     "demoAria": "Example: a link becomes a recipe with macros",
     "demoLink": "youtube.com/watch?v=lemon-chicken",
     "demoPaste": "Link ready",
@@ -950,6 +969,7 @@
     "noExercises": "There are not enough exercises for that place, equipment, and areas.",
     "schema": "The database needs an update. Run the end of supabase/schema.sql.",
     "generateFailed": "The program could not be generated. Try again.",
+    "network": "There is no connection. Check the network and try again.",
     "busy": "Gemini is busy right now. Wait a few seconds and generate again.",
     "config": "GEMINI_API_KEY or GEMINI_MODEL is missing on the server."
   }

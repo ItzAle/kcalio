@@ -19,8 +19,10 @@ export function ExerciseGif({
     <img
       src={src}
       alt={alt}
+      width={480}
+      height={480}
       loading="lazy"
-      className={className}
+      className={className ?? "aspect-square h-auto w-full object-contain"}
       onError={() => setFailed(true)}
     />
   );

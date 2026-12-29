@@ -144,7 +144,16 @@ export function GymRoutinesView() {
   async function deleteRoutine(routine: RoutineCard) {
     if (!window.confirm(common("confirmDelete"))) return;
     const supabase = createClient();
-    const { error: deleteError } = await supabase.from("rutinas_gym").delete().eq("id", routine.id);
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) {
+      setError(common("error"));
+      return;
+    }
+    const { error: deleteError } = await supabase
+      .from("rutinas_gym")
+      .delete()
+      .eq("id", routine.id)
+      .eq("user_id", data.user.id);
     if (deleteError) {
       setError(common("error"));
       return;

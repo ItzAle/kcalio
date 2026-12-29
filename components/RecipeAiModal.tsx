@@ -17,6 +17,7 @@ import {
 } from "@/components/ui";
 import { normalizeName } from "@/lib/ingest";
 import { asNumber, asRecord, asString, parseCookMethods } from "@/lib/parse";
+import { jobErrorCode, postJob } from "@/lib/poll-job";
 import type { BriefIngredient } from "@/lib/recipe-ai";
 import { createClient } from "@/lib/supabase/client";
 import { MEAL_TYPES, isLocale, type CookMethod, type Ingredient, type MealType, type Producto, type Receta } from "@/lib/types";
@@ -341,29 +342,28 @@ export function RecipeAiModal({
   }
 
   async function post(mode: "suggest" | "create") {
-    const response = await fetch("/api/suggest-recipe", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        locale,
-        mode,
-        tipo_comida: meal,
-        prompt: prompt.trim(),
-        selected: selected.map(brief),
-        context: [...pools.routine, ...pools.pantry, ...pools.community].slice(0, 60).map(brief),
-      }),
-    });
-    let body: unknown = null;
     try {
-      body = await response.json();
-    } catch {
-      body = null;
-    }
-    if (!response.ok) {
-      fail(asString(asRecord(body)?.error) || "gemini", mode);
+      return await postJob(
+        "/api/suggest-recipe",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            locale,
+            mode,
+            tipo_comida: meal,
+            prompt: prompt.trim(),
+            selected: selected.map(brief),
+            context: [...pools.routine, ...pools.pantry, ...pools.community].slice(0, 60).map(brief),
+          }),
+          signal: AbortSignal.timeout(90_000),
+        },
+        90_000,
+      );
+    } catch (error) {
+      fail(jobErrorCode(error), mode);
       return null;
     }
-    return body;
   }
 
   async function recommend() {

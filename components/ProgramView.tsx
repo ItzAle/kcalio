@@ -22,6 +22,7 @@ import {
 import { Link } from "@/i18n/navigation";
 import { weekDaysMonday } from "@/lib/dates";
 import { notifyDataChanged } from "@/lib/events";
+import { jobErrorCode, postJob } from "@/lib/poll-job";
 import { formatNumber } from "@/lib/format";
 import { exerciseMap, type Exercise } from "@/lib/gym";
 import { gymCatalogLabel } from "@/lib/gym-labels";
@@ -368,39 +369,49 @@ export function ProgramView({ fecha, exercises }: { fecha: string; exercises: Ex
     setGenerating(true);
     setError("");
     setStatus("");
-    const response = await fetch("/api/generate-program", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        locale: locale === "en" ? "en" : "es",
-        objetivo,
-        peso_kg: Number(peso.replace(",", ".")),
-        altura_cm: Number(altura.replace(",", ".")),
-        edad: Number(edad),
-        sexo,
-        dias_entreno: dias,
-        lugar,
-        equipo_casa: allowedHomeEquipment(equipo),
-        musculos: parseTrainingZones(zonas),
-        estilo,
-        tomas,
-      }),
-    });
-    const body = (await response.json()) as ProgramDraft & { error?: string };
-    setGenerating(false);
-    if (!response.ok || body.error) {
-      setError(generateError(body.error));
-      return;
+    try {
+      const body = (await postJob(
+        "/api/generate-program",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            locale: locale === "en" ? "en" : "es",
+            objetivo,
+            peso_kg: Number(peso.replace(",", ".")),
+            altura_cm: Number(altura.replace(",", ".")),
+            edad: Number(edad),
+            sexo,
+            dias_entreno: dias,
+            lugar,
+            equipo_casa: allowedHomeEquipment(equipo),
+            musculos: parseTrainingZones(zonas),
+            estilo,
+            tomas,
+          }),
+          signal: AbortSignal.timeout(300_000),
+        },
+        300_000,
+      )) as ProgramDraft & { error?: string };
+      if (body.error) {
+        setError(generateError(body.error));
+        return;
+      }
+      const parsed = parseDraft(body);
+      if (!parsed) {
+        setError(t("generateFailed"));
+        return;
+      }
+      setDraft(parsed);
+      setTrainPick(firstSelections(parsed.menuEntreno));
+      setRestPick(firstSelections(parsed.menuDescanso));
+      notifyDataChanged();
+    } catch (error) {
+      const code = jobErrorCode(error);
+      setError(code === "network" ? t("network") : generateError(code));
+    } finally {
+      setGenerating(false);
     }
-    const parsed = parseDraft(body);
-    if (!parsed) {
-      setError(t("generateFailed"));
-      return;
-    }
-    setDraft(parsed);
-    setTrainPick(firstSelections(parsed.menuEntreno));
-    setRestPick(firstSelections(parsed.menuDescanso));
-    notifyDataChanged();
   }
 
   function updateDraftSession(weekday: number, patch: Partial<BoardSession>) {
@@ -440,7 +451,13 @@ export function ProgramView({ fecha, exercises }: { fecha: string; exercises: Ex
       };
     });
     const supabase = createClient();
-    await supabase.from("programas").update({ split, updated_at: new Date().toISOString() }).eq("id", saved.id);
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) return;
+    await supabase
+      .from("programas")
+      .update({ split, updated_at: new Date().toISOString() })
+      .eq("id", saved.id)
+      .eq("user_id", data.user.id);
     setSaved({ ...saved, split });
   }
 
@@ -456,7 +473,8 @@ export function ProgramView({ fecha, exercises }: { fecha: string; exercises: Ex
         peso_objetivo_kg: exercise.peso_objetivo_kg,
         descanso_seg: exercise.descanso_seg,
       })
-      .eq("id", exercise.rowId);
+      .eq("id", exercise.rowId)
+      .eq("user_id", (await supabase.auth.getUser()).data.user?.id ?? "");
     if (updateError) setError(common("error"));
   }
 
@@ -466,7 +484,8 @@ export function ProgramView({ fecha, exercises }: { fecha: string; exercises: Ex
     const { error: updateError } = await supabase
       .from("rutinas_gym")
       .update({ nombre: session.nombre, updated_at: new Date().toISOString() })
-      .eq("id", session.routineId);
+      .eq("id", session.routineId)
+      .eq("user_id", (await supabase.auth.getUser()).data.user?.id ?? "");
     if (updateError) {
       setError(common("error"));
       return;
@@ -655,6 +674,7 @@ export function ProgramView({ fecha, exercises }: { fecha: string; exercises: Ex
       <div className="min-w-0">
         <PageHeader
           title={t("title")}
+          subtitle={t("subtitle")}
           action={
             <button type="button" className={buttonPrimary} onClick={() => setEditing(true)}>
               {t("regenerate")}
@@ -721,7 +741,7 @@ export function ProgramView({ fecha, exercises }: { fecha: string; exercises: Ex
 
   return (
     <div className="min-w-0">
-      <PageHeader title={t("title")} />
+      <PageHeader title={t("title")} subtitle={t("subtitle")} />
       <p className={`mb-4 text-sm ${mutedText}`}>{t("disclaimer")}</p>
       <Status>{status}</Status>
       {error ? <p className={`mb-4 ${errorText}`}>{error}</p> : null}

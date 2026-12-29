@@ -2,7 +2,7 @@
 
 import { ImagePlus, Sparkles } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CookMethodPicker,
   EmptyState,
@@ -217,7 +217,11 @@ export function RecetasView() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [viewing, setViewing] = useState<Receta | null>(null);
   const [shoppingPick, setShoppingPick] = useState<ShoppingPickItem[] | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const imagenFile = draft?.imagen_file ?? null;
+  const filePreview = useMemo(() => {
+    if (!imagenFile) return null;
+    return URL.createObjectURL(imagenFile);
+  }, [imagenFile]);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -268,14 +272,10 @@ export function RecetasView() {
   }, [load]);
 
   useEffect(() => {
-    if (!draft?.imagen_file) {
-      setPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(draft.imagen_file);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [draft?.imagen_file]);
+    return () => {
+      if (filePreview) URL.revokeObjectURL(filePreview);
+    };
+  }, [filePreview]);
 
   const searched = recipes.filter((recipe) => recipeMatchesQuery(recipe, query));
   const methodMatched =
@@ -304,7 +304,7 @@ export function RecetasView() {
     const items = visible.filter((recipe) => recipe.tipo_comida === meal);
     return items.length > 0 ? [{ meal, items }] : [];
   });
-  const draftPreview = previewUrl ?? draft?.imagen_url ?? null;
+  const draftPreview = filePreview ?? draft?.imagen_url ?? null;
   const searching = query.trim().length > 0;
 
   function recipeCards(items: Receta[]) {
@@ -463,16 +463,16 @@ export function RecetasView() {
       producto_id: remembered.ids.get(normalizeName(ingredient.nombre)) ?? ingredient.producto_id,
     }));
     const payload = {
-      nombre: draft.nombre.trim(),
+      nombre: draft.nombre.trim().slice(0, 120),
       tipo_comida: draft.tipo_comida,
       metodos_coccion: draft.metodos_coccion,
       tiempo_min: Math.round(tiempo),
       ingredientes: linked,
-      preparacion: draft.preparacion.map((step) => step.trim()).filter(Boolean),
+      preparacion: draft.preparacion.map((step) => step.trim().slice(0, 400)).filter(Boolean).slice(0, 40),
       imagen_url: imagenUrl,
     };
     const result = editingId
-      ? await supabase.from("recetas").update(payload).eq("id", editingId)
+      ? await supabase.from("recetas").update(payload).eq("id", editingId).eq("user_id", data.user.id)
       : await supabase.from("recetas").insert({ ...payload, user_id: data.user.id });
     if (result.error) {
       setError(
@@ -571,7 +571,11 @@ export function RecetasView() {
     const supabase = createClient();
     const { data } = await supabase.auth.getUser();
     const current = recipes.find((recipe) => recipe.id === id);
-    const { error: deleteError } = await supabase.from("recetas").delete().eq("id", id);
+    if (!data.user) {
+      setError(common("error"));
+      return;
+    }
+    const { error: deleteError } = await supabase.from("recetas").delete().eq("id", id).eq("user_id", data.user.id);
     if (deleteError) {
       setError(common("error"));
       return;
@@ -607,7 +611,11 @@ export function RecetasView() {
       }
       nextUrl = uploaded.url;
     }
-    const { error: updateError } = await supabase.from("recetas").update({ imagen_url: nextUrl }).eq("id", recipe.id);
+    const { error: updateError } = await supabase
+      .from("recetas")
+      .update({ imagen_url: nextUrl })
+      .eq("id", recipe.id)
+      .eq("user_id", data.user.id);
     if (updateError) {
       setError(updateError.message.includes("imagen_url") ? t("missingBucket") : common("error"));
       setWorking(false);
@@ -651,6 +659,7 @@ export function RecetasView() {
     <div>
       <PageHeader
         title={t("title")}
+        subtitle={t("subtitle")}
         action={
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <button type="button" className={`${buttonPrimary} w-full sm:w-auto`} onClick={() => setAiOpen(true)}>
@@ -953,6 +962,7 @@ export function RecetasView() {
               <input
                 className={inputClass}
                 value={draft.nombre}
+                maxLength={120}
                 onChange={(event) => setDraft({ ...draft, nombre: event.target.value })}
               />
             </Field>
@@ -1045,6 +1055,7 @@ export function RecetasView() {
                 <input
                   className={inputClass}
                   value={step}
+                  maxLength={400}
                   onChange={(event) => {
                     const preparacion = draft.preparacion.map((item, itemIndex) =>
                       itemIndex === index ? event.target.value : item,
@@ -1057,7 +1068,12 @@ export function RecetasView() {
             <button
               type="button"
               className={buttonSecondary}
-              onClick={() => setDraft({ ...draft, preparacion: [...draft.preparacion, ""] })}
+              onClick={() =>
+                setDraft({
+                  ...draft,
+                  preparacion: draft.preparacion.length >= 40 ? draft.preparacion : [...draft.preparacion, ""],
+                })
+              }
             >
               {t("addStep")}
             </button>

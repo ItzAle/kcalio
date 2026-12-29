@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { connection } from "next/server";
+import { cacheLife } from "next/cache";
 import { asNumber, asRecord, asString } from "@/lib/parse";
 import type { Exercise } from "@/lib/gym";
 
@@ -44,7 +44,8 @@ export function parseExercises(value: unknown): Exercise[] {
 }
 
 export async function loadExerciseCatalog(): Promise<Exercise[]> {
-  await connection();
+  "use cache";
+  cacheLife("days");
   try {
     const filePath = path.join(process.cwd(), "data", "exercises.json");
     const raw = await readFile(filePath, "utf8");

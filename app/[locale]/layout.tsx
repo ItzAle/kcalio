@@ -5,6 +5,7 @@ import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { TimeZoneCookie } from "@/components/TimeZoneCookie";
 import { routing } from "@/i18n/routing";
 import { getOptionalUser } from "@/lib/auth";
 import { requestChristmasSeason } from "@/lib/request-dates";
@@ -57,6 +58,7 @@ export default async function LocaleLayout({
     >
       <body className="flex min-h-full min-w-0 flex-col overflow-x-clip bg-background font-sans text-foreground">
         <NextIntlClientProvider locale={locale} messages={messages}>
+          <TimeZoneCookie />
           <Suspense>
             <ShellWithSession>{children}</ShellWithSession>
           </Suspense>

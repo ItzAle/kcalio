@@ -225,7 +225,18 @@ create policy ingredientes_globales_insert
 on public.ingredientes_globales
 for insert
 to authenticated
-with check (auth.uid() = user_id);
+with check (
+  auth.uid() = user_id
+  and (
+    receta_global_id is null
+    or exists (
+      select 1
+      from public.recetas_globales
+      where recetas_globales.id = receta_global_id
+        and recetas_globales.user_id = auth.uid()
+    )
+  )
+);
 
 revoke all on table public.recetas_globales from anon;
 revoke all on table public.ingredientes_globales from anon;
@@ -871,29 +882,12 @@ to authenticated
 using (true);
 
 drop policy if exists cache_productos_super_insert on public.cache_productos_super;
-create policy cache_productos_super_insert
-on public.cache_productos_super
-for insert
-to authenticated
-with check (true);
-
 drop policy if exists cache_productos_super_update on public.cache_productos_super;
-create policy cache_productos_super_update
-on public.cache_productos_super
-for update
-to authenticated
-using (true)
-with check (true);
-
 drop policy if exists cache_productos_super_delete on public.cache_productos_super;
-create policy cache_productos_super_delete
-on public.cache_productos_super
-for delete
-to authenticated
-using (true);
 
 revoke all on table public.cache_productos_super from anon;
-grant select, insert, update, delete on table public.cache_productos_super to authenticated;
+revoke insert, update, delete on table public.cache_productos_super from authenticated;
+grant select on table public.cache_productos_super to authenticated;
 
 alter table public.lista_compra add column if not exists supermercado_elegido text;
 alter table public.lista_compra add column if not exists producto_elegido text;
@@ -941,22 +935,11 @@ to authenticated
 using (true);
 
 drop policy if exists alias_busqueda_super_insert on public.alias_busqueda_super;
-create policy alias_busqueda_super_insert
-on public.alias_busqueda_super
-for insert
-to authenticated
-with check (true);
-
 drop policy if exists alias_busqueda_super_update on public.alias_busqueda_super;
-create policy alias_busqueda_super_update
-on public.alias_busqueda_super
-for update
-to authenticated
-using (true)
-with check (true);
 
 revoke all on table public.alias_busqueda_super from anon;
-grant select, insert, update on table public.alias_busqueda_super to authenticated;
+revoke insert, update, delete on table public.alias_busqueda_super from authenticated;
+grant select on table public.alias_busqueda_super to authenticated;
 
 -- Métodos de cocción de cada receta. Vuelve a ejecutar este bloque si la base ya existía.
 
@@ -1388,3 +1371,442 @@ begin
       check (enlace is null or (char_length(enlace) <= 2000 and enlace ~ '^https?://'));
   end if;
 end $$;
+
+-- Auditoría: caché compartida, cupos de API, límites de texto e índices.
+-- Vuelve a ejecutar este bloque si la base ya existía.
+
+create table if not exists public.uso_api (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  endpoint text not null,
+  window_start timestamptz not null,
+  hits integer not null default 0 check (hits >= 0),
+  primary key (user_id, endpoint, window_start)
+);
+
+alter table public.uso_api enable row level security;
+revoke all on table public.uso_api from anon, authenticated;
+
+create table if not exists public.uso_auth (
+  clave text primary key,
+  window_start timestamptz not null,
+  hits integer not null default 0 check (hits >= 0)
+);
+
+alter table public.uso_auth enable row level security;
+revoke all on table public.uso_auth from anon, authenticated;
+
+create or replace function public.consumir_cupo_api(
+  p_endpoint text,
+  p_max integer,
+  p_window_seconds integer
+) returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  bucket timestamptz;
+  current_hits integer;
+begin
+  if uid is null then
+    return false;
+  end if;
+  if p_endpoint is null or char_length(btrim(p_endpoint)) = 0 or char_length(p_endpoint) > 40 then
+    return false;
+  end if;
+  if p_max is null or p_max < 1 or p_max > 500 then
+    return false;
+  end if;
+  if p_window_seconds is null or p_window_seconds < 60 or p_window_seconds > 86400 then
+    return false;
+  end if;
+  bucket := to_timestamp(floor(extract(epoch from now()) / p_window_seconds) * p_window_seconds);
+  insert into public.uso_api (user_id, endpoint, window_start, hits)
+  values (uid, p_endpoint, bucket, 1)
+  on conflict (user_id, endpoint, window_start)
+  do update set hits = public.uso_api.hits + 1
+  returning hits into current_hits;
+  return current_hits <= p_max;
+end;
+$$;
+
+revoke all on function public.consumir_cupo_api(text, integer, integer) from public;
+grant execute on function public.consumir_cupo_api(text, integer, integer) to authenticated;
+
+create or replace function public.consumir_cupo_auth(
+  p_clave text,
+  p_max integer,
+  p_window_seconds integer
+) returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  bucket timestamptz;
+  current_hits integer;
+begin
+  if p_clave is null or p_clave !~ '^[a-f0-9]{64}$' then
+    return false;
+  end if;
+  if p_max is null or p_max < 1 or p_max > 50 then
+    return false;
+  end if;
+  if p_window_seconds is null or p_window_seconds < 60 or p_window_seconds > 86400 then
+    return false;
+  end if;
+  bucket := to_timestamp(floor(extract(epoch from now()) / p_window_seconds) * p_window_seconds);
+  insert into public.uso_auth (clave, window_start, hits)
+  values (p_clave, bucket, 1)
+  on conflict (clave)
+  do update set
+    hits = case
+      when public.uso_auth.window_start = excluded.window_start then public.uso_auth.hits + 1
+      else 1
+    end,
+    window_start = excluded.window_start
+  returning hits into current_hits;
+  return current_hits <= p_max;
+end;
+$$;
+
+revoke all on function public.consumir_cupo_auth(text, integer, integer) from public;
+grant execute on function public.consumir_cupo_auth(text, integer, integer) to anon, authenticated;
+
+create or replace function public.reemplazar_cache_productos_super(
+  p_consulta text,
+  p_productos jsonb
+) returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  item jsonb;
+  fuente text;
+  precio numeric;
+begin
+  if auth.uid() is null then
+    raise exception 'unauthorized';
+  end if;
+  if p_consulta is null or char_length(btrim(p_consulta)) = 0 or char_length(p_consulta) > 120 then
+    raise exception 'invalid';
+  end if;
+  if p_productos is null or jsonb_typeof(p_productos) <> 'array' or jsonb_array_length(p_productos) > 200 then
+    raise exception 'invalid';
+  end if;
+  delete from public.cache_productos_super where consulta = p_consulta;
+  for item in select value from jsonb_array_elements(p_productos)
+  loop
+    fuente := item->>'fuente';
+    precio := coalesce((item->>'precio')::numeric, -1);
+    if fuente not in ('mercadona_direct', 'tracce', 'superfudis', 'open_prices') then
+      raise exception 'invalid';
+    end if;
+    if precio < 0 then
+      raise exception 'invalid';
+    end if;
+    insert into public.cache_productos_super (
+      consulta, supermercado, nombre_producto, precio, precio_unidad, unidad, imagen_url, producto_url, fuente, updated_at
+    ) values (
+      p_consulta,
+      left(btrim(item->>'supermercado'), 80),
+      left(btrim(item->>'nombre_producto'), 160),
+      precio,
+      nullif(item->>'precio_unidad', '')::numeric,
+      nullif(left(btrim(coalesce(item->>'unidad', '')), 20), ''),
+      nullif(left(btrim(coalesce(item->>'imagen_url', '')), 2000), ''),
+      nullif(left(btrim(coalesce(item->>'producto_url', '')), 2000), ''),
+      fuente,
+      now()
+    );
+  end loop;
+end;
+$$;
+
+revoke all on function public.reemplazar_cache_productos_super(text, jsonb) from public;
+grant execute on function public.reemplazar_cache_productos_super(text, jsonb) to authenticated;
+
+create or replace function public.guardar_alias_busqueda_super(
+  p_consulta text,
+  p_aliases text[],
+  p_origen text
+) returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  alias_item text;
+begin
+  if auth.uid() is null then
+    raise exception 'unauthorized';
+  end if;
+  if p_consulta is null or char_length(btrim(p_consulta)) = 0 or char_length(p_consulta) > 80 then
+    raise exception 'invalid';
+  end if;
+  if p_origen not in ('semilla', 'gemini') then
+    raise exception 'invalid';
+  end if;
+  if p_aliases is null or coalesce(array_length(p_aliases, 1), 0) > 8 then
+    raise exception 'invalid';
+  end if;
+  foreach alias_item in array p_aliases
+  loop
+    if alias_item is null or char_length(btrim(alias_item)) = 0 or char_length(alias_item) > 80 then
+      continue;
+    end if;
+    if btrim(alias_item) = btrim(p_consulta) then
+      continue;
+    end if;
+    insert into public.alias_busqueda_super (consulta, alias, origen)
+    values (btrim(p_consulta), btrim(alias_item), p_origen)
+    on conflict (consulta, alias) do nothing;
+  end loop;
+end;
+$$;
+
+revoke all on function public.guardar_alias_busqueda_super(text, text[], text) from public;
+grant execute on function public.guardar_alias_busqueda_super(text, text[], text) to authenticated;
+
+create index if not exists recetas_globales_user_created_idx
+  on public.recetas_globales (user_id, created_at desc);
+create index if not exists ingredientes_globales_user_id_idx
+  on public.ingredientes_globales (user_id);
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'recetas_nombre_len') then
+    alter table public.recetas
+      add constraint recetas_nombre_len check (char_length(btrim(nombre)) between 1 and 120);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'lista_compra_nombre_custom_len') then
+    alter table public.lista_compra
+      add constraint lista_compra_nombre_custom_len
+      check (nombre_custom is null or char_length(btrim(nombre_custom)) between 1 and 120);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'productos_nombre_len') then
+    alter table public.productos
+      add constraint productos_nombre_len check (char_length(btrim(nombre)) between 1 and 120);
+  end if;
+end $$;
+
+create or replace function public.incrementar_cantidad_lista(
+  p_id uuid,
+  p_delta numeric
+) returns numeric
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  nueva numeric;
+begin
+  if auth.uid() is null then
+    raise exception 'unauthorized';
+  end if;
+  if p_delta is null or p_delta <= 0 or p_delta > 10000 then
+    raise exception 'invalid';
+  end if;
+  update public.lista_compra
+    set cantidad = cantidad + p_delta,
+        comprado = false
+    where id = p_id
+      and user_id = auth.uid()
+    returning cantidad into nueva;
+  if nueva is null then
+    raise exception 'missing';
+  end if;
+  return nueva;
+end;
+$$;
+
+revoke all on function public.incrementar_cantidad_lista(uuid, numeric) from public;
+grant execute on function public.incrementar_cantidad_lista(uuid, numeric) to authenticated;
+
+create table if not exists public.trabajos_ia (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  tipo text not null,
+  estado text not null check (estado in ('pendiente', 'listo', 'error')),
+  resultado jsonb,
+  error text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists trabajos_ia_user_created_idx
+  on public.trabajos_ia (user_id, created_at desc);
+
+alter table public.trabajos_ia enable row level security;
+
+drop policy if exists trabajos_ia_own on public.trabajos_ia;
+create policy trabajos_ia_own
+on public.trabajos_ia
+for all
+to authenticated
+using (auth.uid() = user_id)
+with check (auth.uid() = user_id);
+
+revoke all on table public.trabajos_ia from anon;
+grant select, insert, update on table public.trabajos_ia to authenticated;
+
+create table if not exists public.uso_tracce (
+  id integer primary key default 1 check (id = 1),
+  last_call_at timestamptz not null default now()
+);
+
+insert into public.uso_tracce (id, last_call_at)
+values (1, now() - interval '2 seconds')
+on conflict (id) do nothing;
+
+alter table public.uso_tracce enable row level security;
+revoke all on table public.uso_tracce from anon, authenticated;
+
+create or replace function public.esperar_cupo_tracce(p_min_interval_ms integer)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  last_at timestamptz;
+  wait_ms integer;
+begin
+  if auth.uid() is null then
+    raise exception 'unauthorized';
+  end if;
+  if p_min_interval_ms is null or p_min_interval_ms < 200 or p_min_interval_ms > 10000 then
+    p_min_interval_ms := 1100;
+  end if;
+  select last_call_at into last_at from public.uso_tracce where id = 1 for update;
+  wait_ms := greatest(
+    0,
+    p_min_interval_ms - floor(extract(epoch from (now() - last_at)) * 1000)::integer
+  );
+  update public.uso_tracce
+    set last_call_at = now() + make_interval(secs => wait_ms / 1000.0)
+    where id = 1;
+  return wait_ms;
+end;
+$$;
+
+revoke all on function public.esperar_cupo_tracce(integer) from public;
+grant execute on function public.esperar_cupo_tracce(integer) to authenticated;
+
+create or replace function public.listar_recetas_comunidad(
+  p_limit integer default 24,
+  p_offset integer default 0,
+  p_sort text default 'recent',
+  p_tipo text default null,
+  p_metodo text default null,
+  p_query text default null,
+  p_user_ids uuid[] default null
+)
+returns table (
+  id uuid,
+  user_id uuid,
+  nombre text,
+  tipo_comida text,
+  metodos_coccion text[],
+  tiempo_min integer,
+  preparacion text[],
+  ingredientes jsonb,
+  imagen_url text,
+  enlace text,
+  created_at timestamptz,
+  votos_total bigint,
+  votos_mes bigint
+)
+language plpgsql
+stable
+security invoker
+set search_path = public
+as $$
+declare
+  safe_limit integer;
+  safe_offset integer;
+  needle text;
+  month_start timestamptz;
+  month_end timestamptz;
+begin
+  safe_limit := greatest(1, least(coalesce(p_limit, 24), 48));
+  safe_offset := greatest(0, coalesce(p_offset, 0));
+  needle := nullif(replace(replace(trim(coalesce(p_query, '')), '%', ''), '_', ''), '');
+  month_start := date_trunc('month', now());
+  month_end := month_start + interval '1 month';
+
+  return query
+  select
+    r.id,
+    r.user_id,
+    r.nombre,
+    r.tipo_comida,
+    r.metodos_coccion,
+    r.tiempo_min,
+    r.preparacion,
+    r.ingredientes,
+    r.imagen_url,
+    r.enlace,
+    r.created_at,
+    coalesce(v.total, 0) as votos_total,
+    coalesce(v.mes, 0) as votos_mes
+  from public.recetas_globales r
+  left join lateral (
+    select
+      count(*)::bigint as total,
+      count(*) filter (where vr.created_at >= month_start and vr.created_at < month_end)::bigint as mes
+    from public.votos_recetas vr
+    where vr.receta_global_id = r.id
+  ) v on true
+  where (p_tipo is null or p_tipo = '' or r.tipo_comida = p_tipo)
+    and (p_metodo is null or p_metodo = '' or p_metodo = any (r.metodos_coccion))
+    and (p_user_ids is null or r.user_id = any (p_user_ids))
+    and (
+      needle is null
+      or r.nombre ilike '%' || needle || '%'
+      or r.ingredientes::text ilike '%' || needle || '%'
+    )
+  order by
+    case when p_sort = 'month' then coalesce(v.mes, 0) else 0 end desc,
+    r.created_at desc
+  limit safe_limit
+  offset safe_offset;
+end;
+$$;
+
+revoke all on function public.listar_recetas_comunidad(integer, integer, text, text, text, text, uuid[]) from public;
+grant execute on function public.listar_recetas_comunidad(integer, integer, text, text, text, text, uuid[]) to authenticated, service_role;
+
+create or replace function public.banco_ingredientes_comunidad(p_query text default null)
+returns table (
+  clave text,
+  nombre text,
+  categoria text,
+  kcal_100g numeric
+)
+language plpgsql
+stable
+security invoker
+set search_path = public
+as $$
+declare
+  needle text;
+begin
+  needle := nullif(replace(replace(trim(coalesce(p_query, '')), '%', ''), '_', ''), '');
+
+  return query
+  select
+    lower(regexp_replace(trim(i.nombre), '\s+', ' ', 'g')) as clave,
+    (array_agg(trim(i.nombre) order by length(trim(i.nombre)) desc, trim(i.nombre)))[1] as nombre,
+    coalesce(mode() within group (order by i.categoria), 'otros') as categoria,
+    percentile_cont(0.5) within group (order by i.kcal_100g) as kcal_100g
+  from public.ingredientes_globales i
+  where needle is null or i.nombre ilike '%' || needle || '%'
+  group by lower(regexp_replace(trim(i.nombre), '\s+', ' ', 'g'))
+  order by 2;
+end;
+$$;
+
+revoke all on function public.banco_ingredientes_comunidad(text) from public;
+grant execute on function public.banco_ingredientes_comunidad(text) to authenticated, service_role;

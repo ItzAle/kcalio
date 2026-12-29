@@ -1,0 +1,36 @@
+import type { EmailOtpType } from "@supabase/supabase-js";
+import { NextResponse, type NextRequest } from "next/server";
+import { loginConfirmErrorPath, safeNextPath } from "@/lib/auth-callback";
+import { createClient } from "@/lib/supabase/server";
+import { getSupabaseEnv } from "@/lib/supabase/env";
+
+const otpTypes = new Set<EmailOtpType>([
+  "signup",
+  "invite",
+  "magiclink",
+  "recovery",
+  "email_change",
+  "email",
+]);
+
+function otpType(value: string | null): EmailOtpType | null {
+  if (!value) return null;
+  return otpTypes.has(value as EmailOtpType) ? (value as EmailOtpType) : null;
+}
+
+export async function GET(request: NextRequest) {
+  const nextPath = safeNextPath(request.nextUrl.searchParams.get("next"));
+  const failUrl = new URL(loginConfirmErrorPath(nextPath), request.nextUrl.origin);
+  const tokenHash = request.nextUrl.searchParams.get("token_hash");
+  const type = otpType(request.nextUrl.searchParams.get("type"));
+
+  if (!tokenHash || !type || !getSupabaseEnv()) {
+    return NextResponse.redirect(failUrl);
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+  if (error) return NextResponse.redirect(failUrl);
+
+  return NextResponse.redirect(new URL(nextPath, request.nextUrl.origin));
+}

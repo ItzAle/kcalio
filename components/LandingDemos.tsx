@@ -54,7 +54,7 @@ function MacroBars({ active }: { active: boolean }) {
       {items.map((item) => (
         <li key={item.label} className="min-w-0 rounded-xl bg-background px-2.5 py-2">
           <div className="flex min-w-0 items-baseline justify-between gap-2">
-            <span className="min-w-0 break-words text-[11px] font-semibold uppercase tracking-wide text-muted">
+            <span className="min-w-0 break-words text-xs font-semibold uppercase tracking-wide text-muted">
               {item.label}
             </span>
             <span className="shrink-0 font-display text-xl font-bold leading-none">{item.value}</span>
@@ -125,7 +125,6 @@ export function HeroDemo() {
 
       {analyzing ? (
         <div className="pointer-events-none absolute inset-x-4 bottom-4 rounded-2xl border border-lime/40 bg-background/90 px-3 py-2 text-sm font-semibold backdrop-blur">
-          <span className="landing-pulse mr-2 inline-block h-2 w-2 rounded-full bg-lime" aria-hidden />
           {t("demoAnalyzing")}
         </div>
       ) : null}

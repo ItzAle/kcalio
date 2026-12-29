@@ -87,9 +87,10 @@ export async function saveSearchAliases(
     origen,
   }));
   if (rows.length === 0) return;
-  const { error } = await supabase.from("alias_busqueda_super").upsert(rows, {
-    onConflict: "consulta,alias",
-    ignoreDuplicates: true,
+  const { error } = await supabase.rpc("guardar_alias_busqueda_super", {
+    p_consulta: query,
+    p_aliases: rows.map((row) => row.alias),
+    p_origen: origen,
   });
   if (error) {
     console.warn("supermarket-alias-save", error.message.slice(0, 200));

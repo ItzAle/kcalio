@@ -7,15 +7,19 @@ import { PageFallback } from "@/components/PageFallback";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
-export default function LoginPage() {
+export default function LoginPage({ searchParams }: PageProps<"/[locale]/login">) {
   return (
     <Suspense fallback={<PageFallback />}>
-      <LoginScreen />
+      <LoginScreen searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function LoginScreen() {
+async function LoginScreen({
+  searchParams,
+}: {
+  searchParams: PageProps<"/[locale]/login">["searchParams"];
+}) {
   if (!getSupabaseEnv()) return <ConfigMissing />;
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
@@ -23,5 +27,6 @@ async function LoginScreen() {
     const current = await rootLocale();
     redirect(`/${current}`);
   }
-  return <AuthForm />;
+  const query = await searchParams;
+  return <AuthForm confirmFailed={query.error === "confirm"} />;
 }

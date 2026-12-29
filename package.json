@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "sync:exercises": "node scripts/sync-exercises.mjs"
+    "sync:exercises": "node scripts/sync-exercises.mjs",
+    "load:smoke": "node scripts/load-smoke.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
@@ -29,5 +30,9 @@
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
+  },
+  "overrides": {
+    "unzipper": "0.12.5",
+    "uuid": "11.1.1"
   }
 }

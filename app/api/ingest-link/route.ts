@@ -10,7 +10,8 @@ import { ingestPublicLink } from "@/lib/link-ingest";
 import { LinkSourceError, publicHttpUrl } from "@/lib/link-source";
 import { forceOllamaFallback, generateOllamaJson } from "@/lib/ollama-fallback";
 import { asRecord, asString } from "@/lib/parse";
-import { createClient } from "@/lib/supabase/server";
+import { isGuardFail, requireApiUser } from "@/lib/api-guard";
+import { enqueueJob } from "@/lib/jobs";
 import { analyzeMp4Path } from "@/lib/video-file";
 
 export const maxDuration = 180;
@@ -39,15 +40,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "config" }, { status: 500 });
   }
 
-  try {
-    const supabase = await createClient();
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) {
-      return Response.json({ error: "unauthorized" }, { status: 401 });
-    }
-  } catch {
-    return Response.json({ error: "config" }, { status: 500 });
-  }
+  const guard = await requireApiUser("ingest-link");
+  if (isGuardFail(guard)) return guard.response;
 
   let body: unknown;
   try {
@@ -75,6 +69,7 @@ export async function POST(request: Request) {
   const ai = !force && apiKey ? new GoogleGenAI({ apiKey }) : null;
   const geminiModel = model ?? "";
 
+  return enqueueJob(guard.supabase, guard.userId, "ingest-link", async () => {
   try {
     const result = await ingestPublicLink(pageUrl, locale, {
       fromYoutube: async (watch) => {
@@ -107,4 +102,5 @@ export async function POST(request: Request) {
   } catch (error) {
     return failureResponse(error);
   }
+  });
 }

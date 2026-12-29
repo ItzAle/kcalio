@@ -10,7 +10,8 @@ import {
   suggestPrompt,
   suggestResponseSchema,
 } from "@/lib/recipe-ai";
-import { createClient } from "@/lib/supabase/server";
+import { isGuardFail, requireApiUser } from "@/lib/api-guard";
+import { enqueueJob } from "@/lib/jobs";
 
 export const maxDuration = 60;
 
@@ -30,18 +31,9 @@ export async function POST(request: Request) {
     return Response.json({ error: "config" }, { status: 500 });
   }
 
-  let supabase: Awaited<ReturnType<typeof createClient>>;
-  let userId = "";
-  try {
-    supabase = await createClient();
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) {
-      return Response.json({ error: "unauthorized" }, { status: 401 });
-    }
-    userId = data.user.id;
-  } catch {
-    return Response.json({ error: "config" }, { status: 500 });
-  }
+  const guard = await requireApiUser("suggest-recipe");
+  if (isGuardFail(guard)) return guard.response;
+  const { supabase, userId } = guard;
 
   let body: unknown;
   try {
@@ -61,6 +53,7 @@ export async function POST(request: Request) {
   const cook = await loadCookContext(supabase, userId);
   recipeRequest.context = recipeRequest.context.filter((item) => foodAllowed(item.nombre, cook));
 
+  return enqueueJob(supabase, userId, "suggest-recipe", async () => {
   const ai = new GoogleGenAI({ apiKey });
   try {
     if (recipeRequest.mode === "suggest") {
@@ -99,4 +92,5 @@ export async function POST(request: Request) {
   } catch (error) {
     return failureResponse(error);
   }
+  });
 }

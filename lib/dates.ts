@@ -7,6 +7,25 @@ export function formatISODate(now: Date) {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
+export function isValidTimeZone(value: string) {
+  try {
+    Intl.DateTimeFormat("en-US", { timeZone: value }).format(new Date());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function todayInTimeZone(timeZone: string, now = new Date()) {
+  const zone = isValidTimeZone(timeZone) ? timeZone : "UTC";
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
 export function parseISODate(iso: string) {
   if (!ISO_DATE.test(iso)) return null;
   const year = Number(iso.slice(0, 4));

@@ -25,6 +25,7 @@ import {
   mutedText,
 } from "@/components/ui";
 import { DATA_EVENT, notifyDataChanged } from "@/lib/events";
+import { jobErrorCode, postJob } from "@/lib/poll-job";
 import { downloadNavidadExcel } from "@/lib/navidad-export";
 import { parseDishUrl, purposeForItem, syncNavidadCompra } from "@/lib/navidad";
 import { parseNavidadIngest, type NavidadIngestResult } from "@/lib/navidad-ingest";
@@ -241,27 +242,16 @@ export function NavidadView() {
     setImportError("");
     setImporting(true);
     try {
-      const response = await fetch("/api/ingest-navidad", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url, locale }),
-        signal: controller.signal,
-      });
-      let payload: unknown = null;
-      try {
-        payload = await response.json();
-      } catch {
-        importFail("gemini");
-        return;
-      }
-      const errorCode =
-        payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
-          ? payload.error
-          : "";
-      if (!response.ok || errorCode) {
-        importFail(errorCode || "gemini");
-        return;
-      }
+      const payload = await postJob(
+        "/api/ingest-navidad",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url, locale }),
+          signal: controller.signal,
+        },
+        180_000,
+      );
       const result = parseNavidadIngest(payload);
       if (result.length === 0) {
         importFail("unreadable");
@@ -278,7 +268,7 @@ export function NavidadView() {
       setError("");
     } catch (error: unknown) {
       if (error instanceof DOMException && error.name === "AbortError") return;
-      importFail("gemini");
+      importFail(jobErrorCode(error));
     }
   }
 
@@ -333,7 +323,11 @@ export function NavidadView() {
 
     let platoId = editingId;
     if (editingId) {
-      const { error: updateError } = await supabase.from("navidad_platos").update(payload).eq("id", editingId);
+      const { error: updateError } = await supabase
+        .from("navidad_platos")
+        .update(payload)
+        .eq("id", editingId)
+        .eq("user_id", auth.user.id);
       if (updateError) {
         setError(missingNavidadTables(updateError.message) ? t("missingTables") : common("error"));
         setSaving(false);
@@ -523,7 +517,11 @@ export function NavidadView() {
     const supabase = createClient();
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) return;
-    const { error: deleteError } = await supabase.from("navidad_platos").delete().eq("id", dish.id);
+    const { error: deleteError } = await supabase
+      .from("navidad_platos")
+      .delete()
+      .eq("id", dish.id)
+      .eq("user_id", auth.user.id);
     if (deleteError) {
       setError(common("error"));
       return;
@@ -576,7 +574,8 @@ export function NavidadView() {
     const { error: updateError } = await supabase
       .from("navidad_compra")
       .update({ comprado: !item.comprado })
-      .eq("id", item.id);
+      .eq("id", item.id)
+      .eq("user_id", (await supabase.auth.getUser()).data.user?.id ?? "");
     if (updateError) {
       setError(common("error"));
       return;
@@ -590,7 +589,13 @@ export function NavidadView() {
     if (item.origen !== "extra") return;
     if (!window.confirm(common("confirmDelete"))) return;
     const supabase = createClient();
-    const { error: deleteError } = await supabase.from("navidad_compra").delete().eq("id", item.id);
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) return;
+    const { error: deleteError } = await supabase
+      .from("navidad_compra")
+      .delete()
+      .eq("id", item.id)
+      .eq("user_id", data.user.id);
     if (deleteError) {
       setError(common("error"));
       return;
@@ -668,6 +673,7 @@ export function NavidadView() {
     <div>
       <PageHeader
         title={t("title")}
+        subtitle={t("subtitle")}
         action={
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <button

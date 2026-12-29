@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
@@ -48,6 +48,45 @@ function toggleValue<T extends string>(list: T[], value: T) {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 }
 
+const REGISTER_DRAFT_KEY = "fatfit-register-draft";
+
+type RegisterDraft = {
+  step: number;
+  email: string;
+  username: string;
+  displayName: string;
+  bio: string;
+  city: string;
+};
+
+function readRegisterDraft(): RegisterDraft {
+  const empty: RegisterDraft = {
+    step: 1,
+    email: "",
+    username: "",
+    displayName: "",
+    bio: "",
+    city: "",
+  };
+  if (typeof window === "undefined") return empty;
+  try {
+    const raw = sessionStorage.getItem(REGISTER_DRAFT_KEY);
+    if (!raw) return empty;
+    const draft = JSON.parse(raw) as Record<string, unknown>;
+    return {
+      step: typeof draft.step === "number" && draft.step >= 1 && draft.step <= 3 ? draft.step : 1,
+      email: typeof draft.email === "string" ? draft.email : "",
+      username: typeof draft.username === "string" ? draft.username : "",
+      displayName: typeof draft.displayName === "string" ? draft.displayName : "",
+      bio: typeof draft.bio === "string" ? draft.bio : "",
+      city: typeof draft.city === "string" ? draft.city : "",
+    };
+  } catch {
+    sessionStorage.removeItem(REGISTER_DRAFT_KEY);
+    return empty;
+  }
+}
+
 export function RegisterWizard() {
   const t = useTranslations("auth");
   const profile = useTranslations("profile");
@@ -68,6 +107,29 @@ export function RegisterWizard() {
   const [preferences, setPreferences] = useState<FoodPreference[]>([]);
   const [localError, setLocalError] = useState("");
   const [checking, setChecking] = useState(false);
+  const [draftReady, setDraftReady] = useState(false);
+
+  useEffect(() => {
+    const draft = readRegisterDraft();
+    const timer = window.setTimeout(() => {
+      setStep(draft.step);
+      setEmail(draft.email);
+      setUsername(draft.username);
+      setDisplayName(draft.displayName);
+      setBio(draft.bio);
+      setCity(draft.city);
+      setDraftReady(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!draftReady) return;
+    sessionStorage.setItem(
+      REGISTER_DRAFT_KEY,
+      JSON.stringify({ step, email, username, displayName, bio, city }),
+    );
+  }, [draftReady, step, email, username, displayName, bio, city]);
 
   const error = localError || state.error;
   const stepLabel = useMemo(() => t("stepOf", { current: step, total: 3 }), [step, t]);
@@ -86,6 +148,10 @@ export function RegisterWizard() {
       }
       if (!isUsername(name)) {
         setLocalError(t("invalidUsername"));
+        return;
+      }
+      if (!password.trim()) {
+        setLocalError(t("passwordSpaces"));
         return;
       }
       if (password.length < 6) {
@@ -138,6 +204,7 @@ export function RegisterWizard() {
           return;
         }
         setLocalError("");
+        sessionStorage.removeItem(REGISTER_DRAFT_KEY);
       }}
     >
       <input type="hidden" name="locale" value={locale} />
