@@ -10,6 +10,7 @@ import { routing } from "@/i18n/routing";
 import { getOptionalUser } from "@/lib/auth";
 import { readEmailVerified } from "@/lib/email-verify";
 import { requestChristmasSeason } from "@/lib/request-dates";
+import { PRODUCTION_SITE_ORIGIN } from "@/lib/request-origin";
 
 import "../globals.css";
 
@@ -39,6 +40,7 @@ export function generateStaticParams() {
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("common");
   return {
+    metadataBase: new URL(PRODUCTION_SITE_ORIGIN),
     title: t("appName"),
     description: t("tagline"),
   };

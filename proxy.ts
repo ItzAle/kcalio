@@ -2,6 +2,7 @@ import createMiddleware from "next-intl/middleware";
 import { type NextRequest, NextResponse } from "next/server";
 import { routing } from "./i18n/routing";
 import { originFromRequest } from "./lib/request-origin";
+import { isLegalPath } from "./lib/site";
 import { updateSession } from "./lib/supabase/proxy";
 
 const handleI18n = createMiddleware(routing);
@@ -65,7 +66,7 @@ export async function proxy(request: NextRequest) {
   if (!location) return response;
 
   const authRoute = location.rest === "/login" || location.rest === "/registro";
-  const publicRoute = location.rest === "/" || authRoute;
+  const publicRoute = location.rest === "/" || authRoute || isLegalPath(location.rest);
   if (!user && !publicRoute) {
     return redirectWithCookies(request, response, `/${location.locale}/login`);
   }

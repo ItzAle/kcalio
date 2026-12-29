@@ -72,6 +72,25 @@ export function AuthForm({ confirmFailed = false }: { confirmFailed?: boolean })
       <Link href="/" className="text-sm font-semibold text-kcal">
         {t("backHome")}
       </Link>
+      <p className="text-sm text-muted">
+        {t.rich("legalLinks", {
+          terms: (chunks) => (
+            <Link href="/terminos" className="font-semibold text-ink underline-offset-4 hover:underline">
+              {chunks}
+            </Link>
+          ),
+          privacy: (chunks) => (
+            <Link href="/privacidad" className="font-semibold text-ink underline-offset-4 hover:underline">
+              {chunks}
+            </Link>
+          ),
+          cookies: (chunks) => (
+            <Link href="/cookies" className="font-semibold text-ink underline-offset-4 hover:underline">
+              {chunks}
+            </Link>
+          ),
+        })}
+      </p>
     </form>
   );
 }

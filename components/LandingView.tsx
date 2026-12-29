@@ -16,7 +16,6 @@ const buttonPrimary =
 
 export async function LandingView() {
   const t = await getTranslations("landing");
-  const common = await getTranslations("common");
 
   const steps = [
     { title: t("step1Title"), body: t("step1Body"), icon: Video },
@@ -160,13 +159,6 @@ export async function LandingView() {
           </div>
         </LandingReveal>
       </section>
-
-      <footer className="border-t border-line">
-        <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-2 px-3 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-4">
-          <p className="font-display text-2xl font-bold leading-none">{common("appName")}</p>
-          <p className="text-sm text-muted">{t("footer")}</p>
-        </div>
-      </footer>
     </div>
   );
 }

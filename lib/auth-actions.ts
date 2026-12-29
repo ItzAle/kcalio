@@ -145,6 +145,9 @@ export async function signUpAction(_prev: AuthFormState, formData: FormData): Pr
   if (!isDisplayName(displayName)) return { error: text(locale, "invalidDisplayName"), info: "" };
   if (!profile) return { error: text(locale, "invalidDisplayName"), info: "" };
   if (!nutrition) return { error: text(locale, "missingNutrition"), info: "" };
+  if (String(formData.get("accept_terms") ?? "") !== "yes") {
+    return { error: text(locale, "mustAcceptTerms"), info: "" };
+  }
 
   const supabase = await createClient();
   const allowed = await consumeAuthQuota(supabase, email);

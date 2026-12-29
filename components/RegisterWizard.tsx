@@ -107,6 +107,7 @@ export function RegisterWizard() {
   const [preferences, setPreferences] = useState<FoodPreference[]>([]);
   const [localError, setLocalError] = useState("");
   const [checking, setChecking] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [draftReady, setDraftReady] = useState(false);
 
   useEffect(() => {
@@ -203,6 +204,11 @@ export function RegisterWizard() {
           setLocalError(t("missingNutrition"));
           return;
         }
+        if (!acceptedTerms) {
+          event.preventDefault();
+          setLocalError(t("mustAcceptTerms"));
+          return;
+        }
         setLocalError("");
         sessionStorage.removeItem(REGISTER_DRAFT_KEY);
       }}
@@ -219,6 +225,7 @@ export function RegisterWizard() {
       ))}
       <input type="hidden" name="objetivo" value={goal} />
       <input type="hidden" name="dieta" value={diet} />
+      {acceptedTerms ? <input type="hidden" name="accept_terms" value="yes" /> : null}
       {allergies.map((allergy) => (
         <input key={allergy} type="hidden" name="alergias" value={allergy} />
       ))}
@@ -401,6 +408,29 @@ export function RegisterWizard() {
               ))}
             </div>
           </fieldset>
+          <label className="flex items-start gap-3 text-sm text-ink">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 shrink-0 accent-lime"
+              checked={acceptedTerms}
+              onChange={(event) => setAcceptedTerms(event.target.checked)}
+              required
+            />
+            <span>
+              {t.rich("acceptTerms", {
+                terms: (chunks) => (
+                  <Link href="/terminos" className="font-semibold underline-offset-4 hover:underline">
+                    {chunks}
+                  </Link>
+                ),
+                privacy: (chunks) => (
+                  <Link href="/privacidad" className="font-semibold underline-offset-4 hover:underline">
+                    {chunks}
+                  </Link>
+                ),
+              })}
+            </span>
+          </label>
         </>
       ) : null}
       </div>

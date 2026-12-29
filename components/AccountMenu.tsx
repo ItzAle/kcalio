@@ -1,6 +1,6 @@
 "use client";
 
-import { Gift, LogOut, Salad, UserRound, Users, type LucideIcon } from "lucide-react";
+import { CircleQuestionMark, Gift, LogOut, Salad, Scale, UserRound, Users, type LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { Link, usePathname } from "@/i18n/navigation";
@@ -23,7 +23,7 @@ function MenuLink({
   active,
   onNavigate,
 }: {
-  href: "/catalogo" | "/comunidad" | "/navidad" | "/perfil";
+  href: "/catalogo" | "/comunidad" | "/navidad" | "/perfil" | "/ayuda" | "/terminos";
   label: string;
   icon: LucideIcon;
   active: boolean;
@@ -51,6 +51,7 @@ export function AccountMenuPanel({
   onNavigate: () => void;
 }) {
   const t = useTranslations("nav");
+  const footer = useTranslations("footer");
   const common = useTranslations("common");
   const pathname = usePathname();
   const locale = useLocale();
@@ -88,6 +89,24 @@ export function AccountMenuPanel({
               onNavigate={onNavigate}
             />
           </li>
+          <li>
+            <MenuLink
+              href="/ayuda"
+              label={footer("help")}
+              icon={CircleQuestionMark}
+              active={isActive(pathname, "/ayuda")}
+              onNavigate={onNavigate}
+            />
+          </li>
+          <li>
+            <MenuLink
+              href="/terminos"
+              label={footer("terms")}
+              icon={Scale}
+              active={isActive(pathname, "/terminos")}
+              onNavigate={onNavigate}
+            />
+          </li>
           <li className="flex min-h-12 items-center justify-between gap-3 rounded-2xl px-3">
             <span className="text-base font-semibold text-ink">{t("language")}</span>
             <LanguageSwitcher />
@@ -114,5 +133,12 @@ export function isSecondaryPath(pathname: string, christmasOpen: boolean) {
   const hrefs = christmasOpen
     ? (["/catalogo", "/comunidad", "/perfil", "/navidad"] as const)
     : (["/catalogo", "/comunidad", "/perfil"] as const);
-  return hrefs.some((href) => isActive(pathname, href));
+  return (
+    hrefs.some((href) => isActive(pathname, href)) ||
+    isActive(pathname, "/ayuda") ||
+    isActive(pathname, "/terminos") ||
+    isActive(pathname, "/privacidad") ||
+    isActive(pathname, "/cookies") ||
+    isActive(pathname, "/aviso-legal")
+  );
 }
