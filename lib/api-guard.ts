@@ -1,6 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+export const API_RATE_MAX_CAP = 500;
+
 export const API_RATE_LIMITS = {
   "ingest-video": { max: 8, windowSeconds: 3600 },
   "ingest-link": { max: 12, windowSeconds: 3600 },
@@ -10,7 +12,7 @@ export const API_RATE_LIMITS = {
   "suggest-recipe": { max: 20, windowSeconds: 3600 },
   "supermarket-search": { max: 60, windowSeconds: 3600 },
   "select-price": { max: 80, windowSeconds: 3600 },
-  "jobs-read": { max: 2400, windowSeconds: 3600 },
+  "jobs-read": { max: 180, windowSeconds: 60 },
 } as const;
 
 export type ApiRateEndpoint = keyof typeof API_RATE_LIMITS;
@@ -38,6 +40,10 @@ export async function requireApiUser(endpoint: ApiRateEndpoint): Promise<GuardOk
   }
 
   const limit = API_RATE_LIMITS[endpoint];
+  if (limit.max > API_RATE_MAX_CAP) {
+    console.error("rate-limit", `${endpoint} max ${limit.max} exceeds ${API_RATE_MAX_CAP}`);
+    return { response: Response.json({ error: "config" }, { status: 500 }) };
+  }
   const { data: allowed, error } = await supabase.rpc("consumir_cupo_api", {
     p_endpoint: endpoint,
     p_max: limit.max,
