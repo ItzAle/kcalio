@@ -357,16 +357,11 @@ export async function generateStructuredJson(
       if (detail.includes("no longer available") || detail.includes("NOT_FOUND")) {
         throw new IngestFailure("model", detail);
       }
-<<<<<<< HEAD
-      const quota = isGeminiQuotaError(error);
-      if (quota || detail.includes("UNAVAILABLE") || detail.includes("high demand") || detail.includes("503")) {
-=======
       if (isGeminiTimeoutError(error) || isGeminiNetworkError(error)) {
         throw new IngestFailure("gemini", detail || (isGeminiTimeoutError(error) ? "timeout" : "network"));
       }
       const quota = isGeminiQuotaError(error);
       if (quota || isGeminiServerError(error)) {
->>>>>>> dev
         busy = true;
         if (!quota) {
           await new Promise((resolve) => setTimeout(resolve, 2000));
