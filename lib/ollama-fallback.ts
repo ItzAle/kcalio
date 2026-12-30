@@ -1,15 +1,17 @@
 import { IngestFailure } from "@/lib/gemini-ingest";
 import { asRecord, asString } from "@/lib/parse";
 
-const OLLAMA_TIMEOUT_MS = 60_000;
+const OLLAMA_TIMEOUT_MS = 90_000;
+
+export type OllamaFallbackReason = "force" | "quota" | "timeout" | "network" | "unavailable";
 
 export function forceOllamaFallback() {
   return process.env.FORCE_OLLAMA_FALLBACK === "true";
 }
 
-export function warnOllamaFallback(source: string, reason: "force" | "quota") {
+export function warnOllamaFallback(source: string, reason: OllamaFallbackReason) {
   console.warn(
-    `[kcalio] Ollama fallback activated (${reason}) for ${source}. Gemini Flash Lite remains the primary provider.`,
+    `[kcalio] Ollama fallback activated (${reason}) for ${source}. Gemini remains the primary provider. model=${ollamaModel()} base=${ollamaBaseUrl()}`,
   );
 }
 
@@ -18,7 +20,7 @@ function ollamaBaseUrl() {
 }
 
 function ollamaModel() {
-  return process.env.OLLAMA_MODEL || "llama3.2:3b";
+  return process.env.OLLAMA_MODEL || "qwen2.5:7b";
 }
 
 function extractJsonText(raw: string) {
@@ -39,14 +41,17 @@ function messageContent(payload: unknown) {
 export async function generateOllamaJson(prompt: string, schema: unknown) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), OLLAMA_TIMEOUT_MS);
+  const model = ollamaModel();
+  const baseUrl = ollamaBaseUrl();
+  console.info(`[kcalio] Ollama request start model=${model} timeoutMs=${OLLAMA_TIMEOUT_MS}`);
   let response: Response;
   try {
-    response = await fetch(`${ollamaBaseUrl()}/api/chat`, {
+    response = await fetch(`${baseUrl}/api/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
       body: JSON.stringify({
-        model: ollamaModel(),
+        model,
         stream: false,
         format: "json",
         messages: [
@@ -62,16 +67,27 @@ export async function generateOllamaJson(prompt: string, schema: unknown) {
       }),
     });
   } catch (error) {
-    const detail = error instanceof Error ? error.message : "ollama_unreachable";
-    console.error("ollama", detail.slice(0, 300));
+    const timedOut = error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError");
+    const detail = timedOut
+      ? "ollama_timeout"
+      : error instanceof Error
+        ? error.message
+        : "ollama_unreachable";
+    console.error("[kcalio] ollama", detail.slice(0, 300));
     throw new IngestFailure("gemini", detail);
   } finally {
     clearTimeout(timer);
   }
 
   if (!response.ok) {
-    const detail = `ollama_http_${response.status}`;
-    console.error("ollama", detail);
+    let body = "";
+    try {
+      body = (await response.text()).slice(0, 300);
+    } catch {
+      body = "";
+    }
+    const detail = body ? `ollama_http_${response.status} ${body}` : `ollama_http_${response.status}`;
+    console.error("[kcalio] ollama", detail);
     throw new IngestFailure("gemini", detail);
   }
 
@@ -91,5 +107,6 @@ export async function generateOllamaJson(prompt: string, schema: unknown) {
   } catch {
     throw new IngestFailure("gemini", "ollama_invalid_json");
   }
+  console.info(`[kcalio] Ollama request ok model=${model} chars=${text.length}`);
   return text;
 }

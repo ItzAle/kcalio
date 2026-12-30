@@ -3,11 +3,11 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mp4FallbackText } from "@/lib/fallback-text";
-import { ingestJsonSchema, ingestPrompt, IngestFailure, isGeminiQuotaError } from "@/lib/gemini-ingest";
+import { geminiFallbackReason, ingestJsonSchema, ingestPrompt, IngestFailure } from "@/lib/gemini-ingest";
 import { parseIngestResult, parseLocale } from "@/lib/ingest";
 import type { Locale } from "@/lib/types";
 import { LinkSourceError } from "@/lib/link-source";
-import { forceOllamaFallback, generateOllamaJson, warnOllamaFallback } from "@/lib/ollama-fallback";
+import { forceOllamaFallback, generateOllamaJson, warnOllamaFallback, type OllamaFallbackReason } from "@/lib/ollama-fallback";
 import { isGuardFail, requireApiUser } from "@/lib/api-guard";
 import { enqueueJob } from "@/lib/jobs";
 import { analyzeMp4Path } from "@/lib/video-file";
@@ -30,7 +30,7 @@ function failureResponse(error: unknown) {
   return Response.json({ error: unavailable ? "model" : "gemini" }, { status: 502 });
 }
 
-async function ingestFromOllama(filePath: string, locale: Locale, reason: "force" | "quota") {
+async function ingestFromOllama(filePath: string, locale: Locale, reason: OllamaFallbackReason) {
   warnOllamaFallback("mp4", reason);
   const page = await mp4FallbackText(filePath, "", "mp4");
   const text = await generateOllamaJson(`${ingestPrompt(locale, "text")}\n\n${page}`, ingestJsonSchema);
@@ -93,8 +93,9 @@ export async function POST(request: Request) {
         const text = await analyzeMp4Path(ai, model, filePath, locale);
         return Response.json(parseIngestResult(JSON.parse(text)));
       } catch (error) {
-        if (!isGeminiQuotaError(error)) throw error;
-        return Response.json(await ingestFromOllama(filePath, locale, "quota"));
+        const reason = geminiFallbackReason(error);
+        if (!reason) throw error;
+        return Response.json(await ingestFromOllama(filePath, locale, reason));
       }
     } catch (error) {
       return failureResponse(error);

@@ -1,8 +1,8 @@
 import { rm } from "node:fs/promises";
 import { mp4FallbackText, requireFallbackText, youtubeFallbackText } from "@/lib/fallback-text";
-import { IngestFailure, isGeminiQuotaError } from "@/lib/gemini-ingest";
+import { geminiFallbackReason, IngestFailure, type GeminiFallbackReason } from "@/lib/gemini-ingest";
 import { fetchPublicPageText, LinkSourceError, publicHttpUrl, youtubeWatchUrl } from "@/lib/link-source";
-import { forceOllamaFallback, warnOllamaFallback } from "@/lib/ollama-fallback";
+import { forceOllamaFallback, warnOllamaFallback, type OllamaFallbackReason } from "@/lib/ollama-fallback";
 import { isTiktokPageUrl, loadTiktokMedia } from "@/lib/tiktok";
 import type { Locale } from "@/lib/types";
 
@@ -14,15 +14,15 @@ export type LinkIngestHandlers<T> = {
   hasContent: (result: T) => boolean;
 };
 
-function quotaFallback(error: unknown) {
-  return isGeminiQuotaError(error);
+function fallbackReason(error: unknown): GeminiFallbackReason | null {
+  return geminiFallbackReason(error);
 }
 
 async function fallbackFromTiktok<T>(
   filePath: string | null,
   caption: string,
   handlers: LinkIngestHandlers<T>,
-  reason: "force" | "quota",
+  reason: OllamaFallbackReason,
 ) {
   warnOllamaFallback("tiktok", reason);
   const text = await mp4FallbackText(filePath, caption, "tiktok");
@@ -33,14 +33,14 @@ async function fallbackFromYoutube<T>(
   watch: string,
   locale: Locale,
   handlers: LinkIngestHandlers<T>,
-  reason: "force" | "quota",
+  reason: OllamaFallbackReason,
 ) {
   warnOllamaFallback("youtube", reason);
   const text = await youtubeFallbackText(watch, locale);
   return handlers.fromFallbackText(text);
 }
 
-async function fallbackFromPage<T>(page: string, handlers: LinkIngestHandlers<T>, reason: "force" | "quota") {
+async function fallbackFromPage<T>(page: string, handlers: LinkIngestHandlers<T>, reason: OllamaFallbackReason) {
   warnOllamaFallback("page", reason);
   return handlers.fromFallbackText(requireFallbackText(page, "page"));
 }
@@ -63,8 +63,9 @@ export async function ingestPublicLink<T>(
           const parsed = await handlers.fromMp4(media.filePath, media.caption);
           if (handlers.hasContent(parsed) || media.caption.trim().length < 40) return parsed;
         } catch (error) {
-          if (quotaFallback(error)) {
-            return await fallbackFromTiktok(media.filePath, media.caption, handlers, "quota");
+          const reason = fallbackReason(error);
+          if (reason) {
+            return await fallbackFromTiktok(media.filePath, media.caption, handlers, reason);
           }
           if (!media.caption.trim() || (error instanceof IngestFailure && error.code === "model")) throw error;
           const detail = error instanceof IngestFailure ? error.detail : error instanceof Error ? error.message : "";
@@ -75,8 +76,9 @@ export async function ingestPublicLink<T>(
         try {
           return await handlers.fromPageText(media.caption);
         } catch (error) {
-          if (quotaFallback(error)) {
-            return await fallbackFromTiktok(media.filePath, media.caption, handlers, "quota");
+          const reason = fallbackReason(error);
+          if (reason) {
+            return await fallbackFromTiktok(media.filePath, media.caption, handlers, reason);
           }
           throw error;
         }
@@ -95,8 +97,9 @@ export async function ingestPublicLink<T>(
     try {
       return await handlers.fromYoutube(watch);
     } catch (error) {
-      if (quotaFallback(error)) {
-        return fallbackFromYoutube(watch, locale, handlers, "quota");
+      const reason = fallbackReason(error);
+      if (reason) {
+        return fallbackFromYoutube(watch, locale, handlers, reason);
       }
       if (!(error instanceof IngestFailure) || error.code !== "gemini") throw error;
       console.error("ingest-link youtube fallback", error.detail.slice(0, 300));
@@ -110,8 +113,9 @@ export async function ingestPublicLink<T>(
   try {
     return await handlers.fromPageText(page);
   } catch (error) {
-    if (quotaFallback(error)) {
-      return fallbackFromPage(page, handlers, "quota");
+    const reason = fallbackReason(error);
+    if (reason) {
+      return fallbackFromPage(page, handlers, reason);
     }
     throw error;
   }
