@@ -271,9 +271,12 @@ export async function generateStructuredJson(
       if (detail.includes("no longer available") || detail.includes("NOT_FOUND")) {
         throw new IngestFailure("model", detail);
       }
-      if (detail.includes("UNAVAILABLE") || detail.includes("high demand") || detail.includes("503")) {
+      const quota = isGeminiQuotaError(error);
+      if (quota || detail.includes("UNAVAILABLE") || detail.includes("high demand") || detail.includes("503")) {
         busy = true;
-        await new Promise((resolve) => setTimeout(resolve, 2000));
+        if (!quota) {
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+        }
         continue;
       }
       throw new IngestFailure("gemini", detail);
