@@ -198,6 +198,10 @@ export const ingestJsonSchema = {
   required: ["kind", "products", "recipe"],
 };
 
+const GEMINI_TIMEOUT_MS = 75_000;
+
+export type GeminiFallbackReason = "quota" | "timeout" | "network" | "unavailable";
+
 function fallbackModels(model: string) {
   return [model, "gemini-3.5-flash", "gemini-3.1-flash-lite"].filter(
     (candidate, index, all) => all.indexOf(candidate) === index,
@@ -207,7 +211,9 @@ function fallbackModels(model: string) {
 function numericField(error: object, key: "status" | "statusCode") {
   if (!(key in error)) return "";
   const value = Reflect.get(error, key);
-  return typeof value === "number" ? String(value) : "";
+  if (typeof value === "number") return String(value);
+  if (typeof value === "string" && /^\d{3}$/.test(value)) return value;
+  return "";
 }
 
 export function geminiErrorDetail(error: unknown, depth = 0): string {
@@ -246,6 +252,84 @@ export function isGeminiQuotaError(error: unknown) {
   return false;
 }
 
+function errorName(error: unknown) {
+  return error instanceof Error ? error.name : "";
+}
+
+function geminiStatusCode(error: unknown, depth = 0): number | null {
+  if (depth > 3 || error == null) return null;
+  if (error instanceof IngestFailure) {
+    const nested = geminiStatusCode(error.cause, depth + 1);
+    if (nested) return nested;
+  }
+  if (typeof error === "object") {
+    for (const key of ["status", "statusCode"] as const) {
+      if (!(key in error)) continue;
+      const value = Reflect.get(error, key);
+      if (typeof value === "number" && value >= 100 && value <= 599) return value;
+      if (typeof value === "string" && /^\d{3}$/.test(value)) return Number(value);
+    }
+    if (error instanceof Error && error.cause) {
+      const nested = geminiStatusCode(error.cause, depth + 1);
+      if (nested) return nested;
+    }
+  }
+  const match = geminiErrorDetail(error).match(/\b([45]\d{2})\b/);
+  return match ? Number(match[1]) : null;
+}
+
+export function isGeminiTimeoutError(error: unknown) {
+  const name = errorName(error);
+  if (name === "AbortError" || name === "TimeoutError") return true;
+  const text = geminiErrorDetail(error).toLowerCase();
+  if (!text) return false;
+  return (
+    text.includes("timeout") ||
+    text.includes("timed out") ||
+    text.includes("file_timeout") ||
+    text.includes("etimedout") ||
+    text.includes("aborterror")
+  );
+}
+
+export function isGeminiNetworkError(error: unknown) {
+  const text = geminiErrorDetail(error).toLowerCase();
+  if (!text) return error instanceof TypeError;
+  return (
+    text.includes("fetch failed") ||
+    text.includes("network") ||
+    text.includes("econnrefused") ||
+    text.includes("econnreset") ||
+    text.includes("enotfound") ||
+    text.includes("eai_again") ||
+    text.includes("socket hang up") ||
+    text.includes("und_err") ||
+    text.includes("unreachable")
+  );
+}
+
+export function isGeminiServerError(error: unknown) {
+  if (error instanceof IngestFailure && error.code === "busy") return true;
+  const status = geminiStatusCode(error);
+  if (status !== null && status >= 500 && status <= 599) return true;
+  const text = geminiErrorDetail(error).toLowerCase();
+  return (
+    text.includes("unavailable") ||
+    text.includes("internal server error") ||
+    text.includes("bad gateway") ||
+    text.includes("gateway timeout") ||
+    text.includes("high demand")
+  );
+}
+
+export function geminiFallbackReason(error: unknown): GeminiFallbackReason | null {
+  if (isGeminiQuotaError(error) || geminiStatusCode(error) === 429) return "quota";
+  if (isGeminiTimeoutError(error)) return "timeout";
+  if (isGeminiNetworkError(error)) return "network";
+  if (isGeminiServerError(error)) return "unavailable";
+  return null;
+}
+
 export async function generateStructuredJson(
   ai: GoogleGenAI,
   model: string,
@@ -262,6 +346,8 @@ export async function generateStructuredJson(
         config: {
           responseMimeType: "application/json",
           responseJsonSchema: schema,
+          abortSignal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+          httpOptions: { timeout: GEMINI_TIMEOUT_MS },
         },
       });
       if (response.text) return response.text;
@@ -271,8 +357,16 @@ export async function generateStructuredJson(
       if (detail.includes("no longer available") || detail.includes("NOT_FOUND")) {
         throw new IngestFailure("model", detail);
       }
+<<<<<<< HEAD
       const quota = isGeminiQuotaError(error);
       if (quota || detail.includes("UNAVAILABLE") || detail.includes("high demand") || detail.includes("503")) {
+=======
+      if (isGeminiTimeoutError(error) || isGeminiNetworkError(error)) {
+        throw new IngestFailure("gemini", detail || (isGeminiTimeoutError(error) ? "timeout" : "network"));
+      }
+      const quota = isGeminiQuotaError(error);
+      if (quota || isGeminiServerError(error)) {
+>>>>>>> dev
         busy = true;
         if (!quota) {
           await new Promise((resolve) => setTimeout(resolve, 2000));
